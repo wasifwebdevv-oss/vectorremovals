@@ -1,0 +1,97 @@
+// Prisma schema for Vectoremovals
+// Local development uses SQLite.
+// To switch to PostgreSQL for production (Supabase, Neon, Railway), change `provider = "sqlite"` to `"postgresql"`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model QuoteLead {
+  id                  String   @id @default(cuid())
+  referenceCode       String   @unique
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  status              String   @default("NEW") // NEW | CONTACTED | QUOTED | BOOKED | LOST
+  internalNotes       String?
+
+  // Customer contact
+  fullName            String
+  phone               String
+  email               String
+
+  // Moving schedule
+  moveDate            String
+  preferredTime       String
+
+  // Origin & destination
+  fromAddress         String
+  fromPostcode        String
+  fromFloor           String
+  fromLift            String
+  toAddress           String
+  toPostcode          String
+  toFloor             String
+  toLift              String
+
+  // Move scope
+  moveType            String
+  vanSize             String
+  helpers             String
+  largeItems          String?
+  approxBoxes         Int?
+  needsStorage        Boolean  @default(false)
+  needsPacking        Boolean  @default(false)
+  specialInstructions String?
+
+  // Guide estimate computed at submission
+  estimatedMinGbp     Int?
+  estimatedMaxGbp     Int?
+
+  // Google Ads & Marketing Attribution
+  gclid               String?
+  gbraid              String?
+  wbraid              String?
+  utmSource           String?
+  utmMedium           String?
+  utmCampaign         String?
+  utmTerm             String?
+  utmContent          String?
+  landingPage         String?
+  referrer            String?
+}
+
+model CallbackLead {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  status      String   @default("NEW") // NEW | CONTACTED | RESOLVED
+  name        String
+  phone       String
+  email       String?
+  topic       String
+  message     String?
+
+  // Google Ads & Marketing Attribution
+  gclid       String?
+  gbraid      String?
+  wbraid      String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  landingPage String?
+  referrer    String?
+}
+
+model MarketingEvent {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now())
+  eventName    String
+  pagePath     String
+  gclid        String?
+  utmCampaign  String?
+  metadataJson String?
+}

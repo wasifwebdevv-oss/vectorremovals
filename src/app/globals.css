@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --brand-purple: #2B0B3F;
+    --brand-purple-dark: #1D062C;
+    --brand-orange: #FF6328;
+    --brand-slate: #F8FAFC;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-white text-slate-900 antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-heading;
+  }
+}
+
+.whatsapp-pulse {
+  box-shadow: 0 10px 25px -5px rgba(34, 197, 94, 0.45);
+}

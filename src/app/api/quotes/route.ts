@@ -1,0 +1,97 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/server/db/prisma";
+import { notifyNewQuoteLead } from "@/server/integrations/notifications";
+import { calculateBallparkEstimate } from "@/server/services/estimator";
+import { generateReferenceCode } from "@/server/services/reference";
+import { quoteSubmissionSchema } from "@/server/validation/leads";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const parsed = quoteSubmissionSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Please check your quote details and try again.",
+          issues: parsed.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+    const estimate = calculateBallparkEstimate({
+      vanSize: data.vanSize,
+      helpers: data.helpers,
+      moveType: data.moveType,
+      fromFloor: data.fromFloor,
+      fromLift: data.fromLift,
+      toFloor: data.toFloor,
+      toLift: data.toLift,
+      needsPacking: data.needsPacking,
+      needsStorage: data.needsStorage,
+    });
+
+    const referenceCode = await generateReferenceCode();
+    const attr = data.attribution ?? {};
+
+    const lead = await prisma.quoteLead.create({
+      data: {
+        referenceCode,
+        fullName: data.fullName,
+        phone: data.phone,
+        email: data.email,
+        moveDate: data.moveDate,
+        preferredTime: data.preferredTime,
+        fromAddress: data.fromAddress,
+        fromPostcode: data.fromPostcode.toUpperCase(),
+        fromFloor: data.fromFloor,
+        fromLift: data.fromLift,
+        toAddress: data.toAddress,
+        toPostcode: data.toPostcode.toUpperCase(),
+        toFloor: data.toFloor,
+        toLift: data.toLift,
+        moveType: data.moveType,
+        vanSize: data.vanSize,
+        helpers: data.helpers,
+        largeItems: data.largeItems,
+        approxBoxes: data.approxBoxes,
+        needsStorage: data.needsStorage,
+        needsPacking: data.needsPacking,
+        specialInstructions: data.specialInstructions,
+        estimatedMinGbp: estimate?.minGbp,
+        estimatedMaxGbp: estimate?.maxGbp,
+        gclid: attr.gclid,
+        gbraid: attr.gbraid,
+        wbraid: attr.wbraid,
+        utmSource: attr.utmSource,
+        utmMedium: attr.utmMedium,
+        utmCampaign: attr.utmCampaign,
+        utmTerm: attr.utmTerm,
+        utmContent: attr.utmContent,
+        landingPage: attr.landingPage,
+        referrer: attr.referrer,
+      },
+    });
+
+    void notifyNewQuoteLead(lead);
+
+    return NextResponse.json(
+      {
+        ok: true,
+        id: lead.id,
+        referenceCode: lead.referenceCode,
+        estimate,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("[api/quotes] Failed to create quote lead:", error);
+    return NextResponse.json(
+      { ok: false, error: "Unable to submit your quote right now. Please call or WhatsApp us." },
+      { status: 500 }
+    );
+  }
+}
