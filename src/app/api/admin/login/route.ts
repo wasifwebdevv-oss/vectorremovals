@@ -3,11 +3,23 @@ import {
   ADMIN_COOKIE_NAME,
   createAdminSessionToken,
   getAdminCookieOptions,
+  isAdminConfigured,
   verifyPassword,
 } from "@/server/auth/admin";
 
 export async function POST(request: Request) {
   try {
+    if (!isAdminConfigured()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Admin authentication is not configured. Set ADMIN_PASSWORD and ADMIN_SESSION_SECRET.",
+        },
+        { status: 503 }
+      );
+    }
+
     const body = (await request.json()) as { password?: string };
     const password = typeof body.password === "string" ? body.password : "";
 

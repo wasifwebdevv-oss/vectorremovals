@@ -4,19 +4,25 @@ import { cookies } from "next/headers";
 export const ADMIN_COOKIE_NAME = "vr_admin_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-function getSecret(): string {
-  return (
-    process.env.ADMIN_SESSION_SECRET ||
-    "dev-change-me-in-production-32-chars-min"
-  );
+function getSecret(): string | null {
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (!secret || secret.length < 16) return null;
+  return secret;
 }
 
-export function getExpectedAdminPassword(): string {
-  return process.env.ADMIN_PASSWORD || "vectoremovals-admin";
+export function getExpectedAdminPassword(): string | null {
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) return null;
+  return password;
+}
+
+export function isAdminConfigured(): boolean {
+  return Boolean(getExpectedAdminPassword() && getSecret());
 }
 
 export function verifyPassword(candidate: string): boolean {
   const expected = getExpectedAdminPassword();
+  if (!expected) return false;
   const a = Buffer.from(candidate);
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
@@ -24,10 +30,14 @@ export function verifyPassword(candidate: string): boolean {
 }
 
 export function createAdminSessionToken(): string {
+  const secret = getSecret();
+  if (!secret) {
+    throw new Error("ADMIN_SESSION_SECRET is not configured");
+  }
   const expiresAt = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS;
   const payload = `admin:${expiresAt}`;
   const sig = crypto
-    .createHmac("sha256", getSecret())
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("hex");
   return `${payload}.${sig}`;
@@ -35,6 +45,8 @@ export function createAdminSessionToken(): string {
 
 export function verifyAdminSessionToken(token?: string | null): boolean {
   if (!token) return false;
+  const secret = getSecret();
+  if (!secret) return false;
   const dotIndex = token.lastIndexOf(".");
   if (dotIndex === -1) return false;
 
@@ -42,7 +54,7 @@ export function verifyAdminSessionToken(token?: string | null): boolean {
   const sig = token.slice(dotIndex + 1);
 
   const expectedSig = crypto
-    .createHmac("sha256", getSecret())
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("hex");
 
