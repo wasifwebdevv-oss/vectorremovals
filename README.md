@@ -49,8 +49,9 @@ All marketing tracking hooks are built in quietly behind `.env` variables:
      - `/lp/storage`
 
 2. **Instant Email Alerts & CRM Webhooks**
-   - Set `RESEND_API_KEY` + `LEAD_NOTIFY_EMAIL` for email alerts on every new quote.
-   - Set `LEAD_WEBHOOK_URL` (Zapier, Make, HubSpot, GoHighLevel) to push every lead payload automatically.
+   - **Namecheap Private Email / Custom SMTP:** Set `SMTP_HOST` (`mail.privateemail.com`), `SMTP_PORT` (`465`), `SMTP_USER` (`admin@bulblogistics.co.uk`), `SMTP_PASS`, `SMTP_FROM`, and `LEAD_NOTIFY_EMAIL` to send full quote details to your inbox and an automatic confirmation email to the customer (`SEND_CUSTOMER_CONFIRMATION="true"`).
+   - **Resend Fallback:** Alternatively set `RESEND_API_KEY` + `LEAD_NOTIFY_EMAIL`.
+   - **CRM Webhook:** Set `LEAD_WEBHOOK_URL` (Zapier, Make, HubSpot, GoHighLevel) to push every lead payload automatically.
 
 ---
 

@@ -83,7 +83,7 @@ export async function POST(request: Request) {
       },
     });
 
-    void notifyNewQuoteLead(lead);
+    await notifyNewQuoteLead(lead);
 
     return NextResponse.json(
       {

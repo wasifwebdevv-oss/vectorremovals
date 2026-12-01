@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       },
     });
 
-    void notifyNewContactLead(lead);
+    await notifyNewContactLead(lead);
 
     return NextResponse.json({ ok: true, id: lead.id }, { status: 201 });
   } catch (error) {
