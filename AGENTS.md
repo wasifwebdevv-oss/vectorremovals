@@ -9,4 +9,4 @@
 - On Windows, stop any running local `npm.cmd run dev` process before running `npm.cmd run build` or `npx.cmd prisma generate` to avoid `EPERM` file-lock errors on `query_engine-windows.dll.node`.
 
 ## Database & Runtime Schema Sync
-- Whenever modifying `prisma/schema.prisma`, update `SQLITE_DDL_STATEMENTS` in `src/server/db/prisma.ts` to match so fresh Hostinger SQLite containers auto-initialize cleanly via `ensureDatabaseReady()`.
+- Whenever modifying `prisma/schema.prisma`, update `MYSQL_DDL_STATEMENTS` in `src/server/db/prisma.ts` to match so fresh Hostinger MySQL databases auto-initialize cleanly via `ensureDatabaseReady()`.

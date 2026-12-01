@@ -1,13 +1,11 @@
-// Prisma schema for Vectoremovals
-// Local development uses SQLite.
-// To switch to PostgreSQL for production (Supabase, Neon, Railway), change `provider = "sqlite"` to `"postgresql"`.
+// Prisma schema for Vectoremovals (Hostinger MySQL)
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -17,7 +15,7 @@ model QuoteLead {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
   status              String   @default("NEW") // NEW | CONTACTED | QUOTED | BOOKED | LOST
-  internalNotes       String?
+  internalNotes       String?  @db.Text
 
   // Customer contact
   fullName            String
@@ -29,11 +27,11 @@ model QuoteLead {
   preferredTime       String
 
   // Origin & destination
-  fromAddress         String
+  fromAddress         String   @db.Text
   fromPostcode        String
   fromFloor           String
   fromLift            String
-  toAddress           String
+  toAddress           String   @db.Text
   toPostcode          String
   toFloor             String
   toLift              String
@@ -42,11 +40,11 @@ model QuoteLead {
   moveType            String
   vanSize             String
   helpers             String
-  largeItems          String?
+  largeItems          String?  @db.Text
   approxBoxes         Int?
   needsStorage        Boolean  @default(false)
   needsPacking        Boolean  @default(false)
-  specialInstructions String?
+  specialInstructions String?  @db.Text
 
   // Guide estimate computed at submission
   estimatedMinGbp     Int?
@@ -61,8 +59,8 @@ model QuoteLead {
   utmCampaign         String?
   utmTerm             String?
   utmContent          String?
-  landingPage         String?
-  referrer            String?
+  landingPage         String?  @db.Text
+  referrer            String?  @db.Text
 }
 
 model CallbackLead {
@@ -73,7 +71,7 @@ model CallbackLead {
   phone       String
   email       String?
   topic       String
-  message     String?
+  message     String?  @db.Text
 
   // Google Ads & Marketing Attribution
   gclid       String?
@@ -82,16 +80,16 @@ model CallbackLead {
   utmSource   String?
   utmMedium   String?
   utmCampaign String?
-  landingPage String?
-  referrer    String?
+  landingPage String?  @db.Text
+  referrer    String?  @db.Text
 }
 
 model MarketingEvent {
   id           String   @id @default(cuid())
   createdAt    DateTime @default(now())
   eventName    String
-  pagePath     String
+  pagePath     String   @db.Text
   gclid        String?
   utmCampaign  String?
-  metadataJson String?
+  metadataJson String?  @db.Text
 }

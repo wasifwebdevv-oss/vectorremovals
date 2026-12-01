@@ -55,9 +55,14 @@ All marketing tracking hooks are built in quietly behind `.env` variables:
 
 ---
 
-## 5. Switching Database to PostgreSQL for Production
+## 5. Hostinger MySQL Database Setup
 
-Local dev uses SQLite (`DATABASE_URL="file:./dev.db"`). When deploying to Vercel / Railway / Render with Supabase or Neon:
-1. Open [`prisma/schema.prisma`](prisma/schema.prisma) and change `provider = "sqlite"` to `provider = "postgresql"`.
-2. Update `DATABASE_URL` in your production `.env`.
-3. Run `npx.cmd prisma db push`.
+This app uses **MySQL** via Prisma (`prisma/schema.prisma`) and automatically creates its tables on first request (`ensureDatabaseReady()`):
+
+1. In Hostinger **hPanel → Databases → Management**, create a MySQL database and user.
+2. Copy the Hostinger MySQL host, database name, username, and password into your Hostinger Environment Variables as:
+   ```env
+   DATABASE_URL="mysql://DB_USER:DB_PASSWORD@DB_HOST:3306/DB_NAME"
+   ```
+   *(If your password contains `@`, `#`, `?`, or `/` characters, URL-encode them or generate an alphanumeric password so the URI parses cleanly.)*
+3. For local development against a local MySQL instance, set the same `DATABASE_URL` format in `.env` and optionally run `npx.cmd prisma db push`.
