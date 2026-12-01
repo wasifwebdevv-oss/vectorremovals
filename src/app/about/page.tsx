@@ -90,8 +90,8 @@ export default function AboutPage() {
                 Company Information
               </h3>
               <p className="mt-1.5 text-sm text-slate-600">
-                <strong>{BRAND.legalName}</strong> • Company No:{" "}
-                {BRAND.companyNumber}
+                <strong>{BRAND.legalName}</strong>
+                {BRAND.companyNumber ? ` • Company No: ${BRAND.companyNumber}` : ""}
                 <br />
                 {BRAND.registeredAddress}
               </p>

@@ -49,9 +49,10 @@ export default async function AreaDetailPage({
           <p className="mt-4 max-w-2xl text-base sm:text-lg text-slate-200">
             {area.intro}
           </p>
-          <p className="mt-3 text-sm font-semibold text-brand-orange">
-            Postcodes covered: {area.postcodes}
-          </p>
+          <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3.5 py-2 text-xs sm:text-sm font-medium text-white">
+            <MapPin className="h-4 w-4 shrink-0 text-brand-orange" />
+            <span>Postcodes covered: {area.postcodes}</span>
+          </div>
         </div>
       </section>
 

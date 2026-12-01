@@ -8,17 +8,17 @@ import { trackEvent } from "@/lib/tracking";
 export function MobileActionBar() {
   return (
     <>
-      {/* Desktop Floating WhatsApp Button */}
+      {/* Desktop Floating WhatsApp Button (compact circular button avoids overlapping footer/cards) */}
       <a
         href={getWhatsAppUrl()}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackEvent("whatsapp_click", { location: "floating_desktop" })}
+        title="Chat with Vectoremovals on WhatsApp"
         aria-label="Chat with Vectoremovals on WhatsApp"
-        className="fixed bottom-6 right-6 z-40 hidden md:inline-flex items-center gap-2.5 rounded-full bg-whatsapp px-5 py-3.5 text-sm font-semibold text-white whatsapp-pulse hover:bg-whatsapp-hover transition-transform hover:scale-105"
+        className="fixed bottom-5 right-5 z-40 hidden md:flex h-12 w-12 items-center justify-center rounded-full bg-whatsapp text-white whatsapp-pulse hover:bg-whatsapp-hover transition-transform hover:scale-105"
       >
-        <MessageCircle className="h-5 w-5" />
-        <span>WhatsApp Quote</span>
+        <MessageCircle className="h-6 w-6" />
       </a>
 
       {/* Mobile Sticky 3-Button Action Bar */}

@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Badge, Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/FormControls";
@@ -128,8 +129,32 @@ export default function AdminLeadsPage() {
   }, [statusFilter, searchQuery]);
 
   useEffect(() => {
-    void fetchLeads();
-  }, [fetchLeads]);
+    let active = true;
+    async function initAuth() {
+      try {
+        const res = await fetch("/api/admin/session", { cache: "no-store" });
+        const data = (await res.json()) as { authenticated?: boolean };
+        if (!active) return;
+        if (data.authenticated) {
+          setAuthState("logged_in");
+        } else {
+          setAuthState("logged_out");
+        }
+      } catch {
+        if (active) setAuthState("logged_out");
+      }
+    }
+    void initAuth();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (authState === "logged_in") {
+      void fetchLeads();
+    }
+  }, [authState, fetchLeads]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -142,13 +167,13 @@ export default function AdminLeadsPage() {
         body: JSON.stringify({ password }),
       });
       if (!res.ok) {
-        setLoginError("Incorrect password. Check ADMIN_PASSWORD in .env.");
+        setLoginError("Incorrect password. Please try again.");
         setLoggingIn(false);
         return;
       }
       setPassword("");
       setLoggingIn(false);
-      await fetchLeads();
+      setAuthState("logged_in");
     } catch {
       setLoginError("Login failed. Please try again.");
       setLoggingIn(false);
@@ -199,11 +224,7 @@ export default function AdminLeadsPage() {
       <div className="flex min-h-screen items-center justify-center px-4">
         <Card className="w-full max-w-md p-8">
           <div className="flex flex-col items-center text-center">
-            <img
-              src="/brand/logo-light.png"
-              alt={BRAND.name}
-              className="h-12 w-auto object-contain"
-            />
+            <BrandLogo variant="light" size="lg" />
             <div className="mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-purple text-white">
               <Lock className="h-5 w-5 text-brand-orange" />
             </div>
@@ -226,7 +247,7 @@ export default function AdminLeadsPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter ADMIN_PASSWORD"
+                placeholder="Enter staff password"
               />
             </div>
             {loginError && (
@@ -256,11 +277,7 @@ export default function AdminLeadsPage() {
       <header className="border-b border-slate-200 bg-brand-purple text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
-            <img
-              src="/brand/logo-dark.png"
-              alt={BRAND.name}
-              className="h-10 w-auto object-contain"
-            />
+            <BrandLogo variant="dark" />
             <div>
               <h1 className="font-heading text-lg font-bold">
                 Leads & Google Ads Attribution Inbox

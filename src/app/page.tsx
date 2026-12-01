@@ -5,13 +5,15 @@ import {
   Award,
   Box,
   Building2,
+  CalendarCheck,
   CheckCircle2,
   Clock,
   Home,
   MapPin,
   MessageCircle,
   Phone,
-  Shield,
+  PoundSterling,
+  ShieldCheck,
   Sparkles,
   Star,
   Truck,
@@ -40,26 +42,32 @@ const SERVICE_ICONS = [
 
 const WHY_US = [
   {
+    icon: Clock,
     title: "Reliable & Punctual",
     desc: "We confirm your arrival window ahead of time and send live ETA updates on moving day.",
   },
   {
+    icon: ShieldCheck,
     title: "Careful Handling",
     desc: "Quilted transit blankets, mattress bags, floor runners, and ratchet straps on every van.",
   },
   {
+    icon: PoundSterling,
     title: "Transparent Fixed Quotes",
     desc: "We capture floors, lifts, and items upfront—so there are zero surprise stair fees.",
   },
   {
+    icon: Warehouse,
     title: "Door-to-Vault Storage",
     desc: "Need breathing room between keys? We collect, store in CCTV vaults, and redeliver.",
   },
   {
+    icon: CalendarCheck,
     title: "7-Day UK Coverage",
     desc: "Morning, afternoon, evening, weekend, and Bank Holiday moves across Great Britain.",
   },
   {
+    icon: Award,
     title: "Insured & Accountable",
     desc: "Full Goods in Transit and Public Liability protection for complete peace of mind.",
   },
@@ -71,12 +79,12 @@ export default function HomePage() {
       {/* 1. HERO SECTION */}
       <section className="relative overflow-hidden bg-brand-purple text-white">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-45"
+          className="absolute inset-0 bg-cover bg-[position:72%_25%] md:bg-[position:65%_center] opacity-60"
           style={{ backgroundImage: "url('/images/hero-movers.jpg')" }}
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-r from-brand-purple via-brand-purple/90 to-brand-purple/55"
+          className="absolute inset-0 bg-gradient-to-r from-brand-purple/95 via-brand-purple/80 to-brand-purple/30"
           aria-hidden="true"
         />
 
@@ -84,7 +92,7 @@ export default function HomePage() {
           <div className="max-w-2xl">
             <Badge variant="orange" className="mb-5 px-3.5 py-1.5 text-xs">
               <Star className="h-3.5 w-3.5 fill-white" />
-              <span>5.0★ Rated UK Removals & Storage</span>
+              <span>5.0 Rated UK Removals & Storage</span>
             </Badge>
 
             <h1 className="font-heading text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.1]">
@@ -310,22 +318,25 @@ export default function HomePage() {
           </div>
 
           <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {WHY_US.map((item) => (
-              <div
-                key={item.title}
-                className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-orange/20 text-brand-orange">
-                  <Shield className="h-5 w-5" />
+            {WHY_US.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm"
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-orange/20 text-brand-orange">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="mt-4 font-heading text-lg font-bold text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    {item.desc}
+                  </p>
                 </div>
-                <h3 className="mt-4 font-heading text-lg font-bold text-white">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                  {item.desc}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

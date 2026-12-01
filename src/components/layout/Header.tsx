@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Phone, X } from "lucide-react";
 import { BRAND } from "@/config/brand";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/tracking";
 
@@ -44,21 +45,18 @@ export function Header() {
         </div>
       </div>
 
-      {/* Main Nav Bar — collapses at lg so tablet viewports never wrap awkwardly */}
+      {/* Main Nav Bar — full nav displays from md (768px+) so tablets never look empty */}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"
           className="flex shrink-0 items-center"
+          aria-label={`${BRAND.name} — ${BRAND.tagline}`}
           onClick={() => setMobileOpen(false)}
         >
-          <img
-            src="/brand/logo-light.png"
-            alt={`${BRAND.name} — ${BRAND.tagline}`}
-            className="h-10 sm:h-11 w-auto object-contain"
-          />
+          <BrandLogo variant="light" />
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary">
+        <nav className="hidden md:flex items-center gap-4 lg:gap-7" aria-label="Primary">
           {NAV_LINKS.map((link) => {
             const active =
               pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -67,7 +65,7 @@ export function Header() {
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "text-sm font-semibold transition-colors whitespace-nowrap",
+                  "text-xs lg:text-sm font-semibold transition-colors whitespace-nowrap",
                   active
                     ? "text-brand-orange"
                     : "text-slate-700 hover:text-brand-purple"
@@ -79,17 +77,17 @@ export function Header() {
           })}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-3">
           <Link
             href="/quote"
-            className="inline-flex items-center justify-center rounded-lg bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-orange-hover transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center rounded-lg bg-brand-orange px-4 lg:px-5 py-2.5 text-xs lg:text-sm font-semibold text-white shadow-sm hover:bg-brand-orange-hover transition-colors whitespace-nowrap"
           >
             Get Free Quote
           </Link>
         </div>
 
-        {/* Mobile / Tablet Hamburger */}
-        <div className="flex items-center gap-2 lg:hidden">
+        {/* Mobile Hamburger */}
+        <div className="flex items-center gap-2 md:hidden">
           <Link
             href="/quote"
             className="inline-flex items-center rounded-lg bg-brand-orange px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-brand-orange-hover"
@@ -108,9 +106,9 @@ export function Header() {
         </div>
       </div>
 
-      {/* Mobile / Tablet Drawer */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white lg:hidden">
+        <div className="border-t border-slate-200 bg-white md:hidden">
           <nav className="mx-auto flex max-w-7xl flex-col px-4 py-4 space-y-1">
             {NAV_LINKS.map((link) => (
               <Link

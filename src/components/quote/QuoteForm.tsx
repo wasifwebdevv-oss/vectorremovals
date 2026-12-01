@@ -81,6 +81,11 @@ export function QuoteForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [todayIso, setTodayIso] = useState("");
+
+  useEffect(() => {
+    setTodayIso(new Date().toISOString().split("T")[0] || "");
+  }, []);
 
   // Sync URL query params (?type=storage&van=luton-van) on mount / navigation
   useEffect(() => {
@@ -299,6 +304,7 @@ export function QuoteForm({
               <Input
                 required
                 type="date"
+                min={todayIso || undefined}
                 value={moveDate}
                 onChange={(e) => setMoveDate(e.target.value)}
               />
@@ -354,8 +360,8 @@ export function QuoteForm({
                   placeholder="House/Flat No. & Street Name"
                 />
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <div className="sm:col-span-4">
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     Postcode *
                   </label>
@@ -364,10 +370,10 @@ export function QuoteForm({
                     value={fromPostcode}
                     onChange={(e) => setFromPostcode(e.target.value)}
                     placeholder="e.g. E11 2AB"
-                    className="uppercase"
+                    className="uppercase placeholder:normal-case"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-5">
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     Floor Level
                   </label>
@@ -382,9 +388,9 @@ export function QuoteForm({
                     <option value="4th+">4th Floor+</option>
                   </Select>
                 </div>
-                <div>
+                <div className="sm:col-span-3">
                   <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Lift Available?
+                    Lift?
                   </label>
                   <Select
                     value={fromLift}
@@ -418,8 +424,8 @@ export function QuoteForm({
                   placeholder="Destination Street or 'Into Storage'"
                 />
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <div className="sm:col-span-4">
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     Postcode *
                   </label>
@@ -428,10 +434,10 @@ export function QuoteForm({
                     value={toPostcode}
                     onChange={(e) => setToPostcode(e.target.value)}
                     placeholder="e.g. SW1A 1AA"
-                    className="uppercase"
+                    className="uppercase placeholder:normal-case"
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-5">
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     Floor Level
                   </label>
@@ -446,9 +452,9 @@ export function QuoteForm({
                     <option value="4th+">4th Floor+</option>
                   </Select>
                 </div>
-                <div>
+                <div className="sm:col-span-3">
                   <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Lift Available?
+                    Lift?
                   </label>
                   <Select
                     value={toLift}

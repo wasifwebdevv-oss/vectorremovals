@@ -17,8 +17,8 @@ export const BRAND = {
   // Location & UK registration placeholders
   serviceCoverage: "London & Nationwide UK",
   operatingHours: "Mon – Sun: 7:00am – 9:00pm (7 Days a Week)",
-  companyNumber: "00000000 (Update in src/config/brand.ts)",
-  registeredAddress: "Unit 1, Business Park, London, UK (Update in src/config/brand.ts)",
+  companyNumber: "", // Add your UK Companies House number when ready
+  registeredAddress: "London & Nationwide UK",
 
   // Trust & Google Reviews
   googleRating: "5.0",

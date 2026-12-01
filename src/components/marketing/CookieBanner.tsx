@@ -51,7 +51,7 @@ export function CookieBanner() {
     <div
       role="dialog"
       aria-label="Cookie consent"
-      className="fixed bottom-16 md:bottom-5 left-4 right-4 md:left-6 md:right-auto md:max-w-md z-50 rounded-2xl border border-slate-200 bg-white p-4 shadow-elevated"
+      className="fixed bottom-[76px] md:bottom-5 left-4 right-4 md:left-5 md:right-auto md:max-w-sm z-50 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur p-3.5 shadow-elevated"
     >
       <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
         We use essential cookies to keep your quote details safe, and optional

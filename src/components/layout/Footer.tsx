@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { trackEvent } from "@/lib/tracking";
 
 export function Footer() {
@@ -14,12 +15,8 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Column 1: Brand */}
           <div className="space-y-4">
-            <Link href="/" className="inline-block">
-              <img
-                src="/brand/logo-dark.png"
-                alt={`${BRAND.name} — ${BRAND.tagline}`}
-                className="h-12 w-auto object-contain"
-              />
+            <Link href="/" className="inline-block" aria-label={BRAND.name}>
+              <BrandLogo variant="dark" size="lg" />
             </Link>
             <p className="text-sm leading-relaxed text-slate-300">
               Professional UK house removals, flat moves, man and van,
@@ -156,8 +153,12 @@ export function Footer() {
             <div className="mt-4 space-y-2.5 text-sm text-slate-300">
               <p className="font-semibold text-white">{BRAND.legalName}</p>
               <p className="text-xs leading-relaxed">
-                Company No: {BRAND.companyNumber}
-                <br />
+                {BRAND.companyNumber ? (
+                  <>
+                    Company No: {BRAND.companyNumber}
+                    <br />
+                  </>
+                ) : null}
                 {BRAND.registeredAddress}
               </p>
               <ul className="pt-2 space-y-2">
@@ -176,17 +177,12 @@ export function Footer() {
                     Cookie Policy
                   </Link>
                 </li>
-                <li>
-                  <Link href="/admin" className="text-slate-400 hover:text-white transition-colors">
-                    Staff Leads Inbox
-                  </Link>
-                </li>
               </ul>
             </div>
           </div>
         </div>
 
-        <div className="mt-12 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+        <div className="mt-12 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 md:pr-20">
           <p>
             © {year} {BRAND.legalName}. All rights reserved.
           </p>

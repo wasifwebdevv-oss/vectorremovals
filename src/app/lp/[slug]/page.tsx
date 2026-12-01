@@ -85,7 +85,7 @@ export default async function CampaignLandingPage({
             <Card className="bg-white/10 border-white/15 p-6 text-white backdrop-blur-sm space-y-4">
               <div className="flex items-center gap-2 text-brand-orange font-bold text-sm">
                 <ShieldCheck className="h-5 w-5" />
-                <span>{BRAND.googleRating}★ Rated UK Service</span>
+                <span>{BRAND.googleRating} Rated UK Service</span>
               </div>
               {lp.trustPoints.map((tp) => (
                 <div
