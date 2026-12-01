@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/server/auth/admin";
-import { prisma } from "@/server/db/prisma";
+import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 
 export async function GET(request: Request) {
   const authed = await isAdminAuthenticated();
   if (!authed) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+
+  await ensureDatabaseReady();
 
   const { searchParams } = new URL(request.url);
   const statusFilter = searchParams.get("status") || "";

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/server/db/prisma";
+import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { notifyNewContactLead } from "@/server/integrations/notifications";
 import { contactSubmissionSchema } from "@/server/validation/leads";
 
 export async function POST(request: Request) {
   try {
+    await ensureDatabaseReady();
+
     const body = await request.json();
     const parsed = contactSubmissionSchema.safeParse(body);
 

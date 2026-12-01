@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/server/db/prisma";
+import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { notifyNewQuoteLead } from "@/server/integrations/notifications";
 import { calculateBallparkEstimate } from "@/server/services/estimator";
 import { generateReferenceCode } from "@/server/services/reference";
@@ -7,15 +7,22 @@ import { quoteSubmissionSchema } from "@/server/validation/leads";
 
 export async function POST(request: Request) {
   try {
+    await ensureDatabaseReady();
+
     const body = await request.json();
     const parsed = quoteSubmissionSchema.safeParse(body);
 
     if (!parsed.success) {
+      const fieldErrors = parsed.error.flatten().fieldErrors;
+      const firstMessage =
+        Object.values(fieldErrors).flat().find(Boolean) ||
+        "Please check your quote details and try again.";
+
       return NextResponse.json(
         {
           ok: false,
-          error: "Please check your quote details and try again.",
-          issues: parsed.error.flatten().fieldErrors,
+          error: firstMessage,
+          issues: fieldErrors,
         },
         { status: 400 }
       );
@@ -89,8 +96,21 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("[api/quotes] Failed to create quote lead:", error);
+    const code =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof (error as { code?: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : undefined;
+
     return NextResponse.json(
-      { ok: false, error: "Unable to submit your quote right now. Please call or WhatsApp us." },
+      {
+        ok: false,
+        error:
+          "Unable to submit your quote right now. Please call or WhatsApp us.",
+        ...(code ? { code } : {}),
+      },
       { status: 500 }
     );
   }

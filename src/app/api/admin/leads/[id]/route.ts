@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/server/auth/admin";
-import { prisma } from "@/server/db/prisma";
+import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { leadUpdateSchema } from "@/server/validation/leads";
 
 export async function PATCH(
@@ -11,6 +11,8 @@ export async function PATCH(
   if (!authed) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+
+  await ensureDatabaseReady();
 
   const { id } = await context.params;
   const body = await request.json();
@@ -47,6 +49,8 @@ export async function DELETE(
   if (!authed) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+
+  await ensureDatabaseReady();
 
   const { id } = await context.params;
 

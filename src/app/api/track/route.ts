@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/server/db/prisma";
+import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { trackEventSchema } from "@/server/validation/leads";
 
 export async function POST(request: Request) {
   try {
+    await ensureDatabaseReady();
+
     const body = await request.json();
     const parsed = trackEventSchema.safeParse(body);
     if (!parsed.success) {
