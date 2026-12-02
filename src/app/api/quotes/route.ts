@@ -6,9 +6,8 @@ import { generateReferenceCode } from "@/server/services/reference";
 import { quoteSubmissionSchema } from "@/server/validation/leads";
 
 export async function POST(request: Request) {
+  let validLocalPreviewCandidate = false;
   try {
-    await ensureDatabaseReady();
-
     const body = await request.json();
     const parsed = quoteSubmissionSchema.safeParse(body);
 
@@ -27,6 +26,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    validLocalPreviewCandidate = true;
+    await ensureDatabaseReady();
 
     const data = parsed.data;
     const estimate = calculateBallparkEstimate({
@@ -110,6 +112,26 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("[api/quotes] Failed to create quote lead:", error);
+
+    const isLocalPreviewNoMysql =
+      validLocalPreviewCandidate &&
+      process.env.NODE_ENV !== "production" &&
+      !process.env.DATABASE_URL?.trim().startsWith("mysql://");
+
+    if (isLocalPreviewNoMysql) {
+      const fallbackRef = `VR-${Math.floor(1000 + Math.random() * 9000)}`;
+      return NextResponse.json(
+        {
+          ok: true,
+          id: "local-dev",
+          referenceCode: fallbackRef,
+          estimate: null,
+          mode: "local_dev_preview",
+        },
+        { status: 201 }
+      );
+    }
+
     const code =
       typeof error === "object" &&
       error !== null &&

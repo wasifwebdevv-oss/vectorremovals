@@ -186,6 +186,28 @@ export async function POST(request: Request) {
     const origin = getOrigin(request);
 
     if (!stripeSecret) {
+      const useDevSimulator =
+        process.env.STRIPE_TEST_MODE === "true" ||
+        process.env.NODE_ENV !== "production";
+
+      if (useDevSimulator) {
+        const desc = `${propertyLabel} • ${fromPostcode} → ${toPostcode} on ${data.moveDate}`;
+        const devCheckoutUrl = `/checkout-test?ref=${encodeURIComponent(
+          referenceCode
+        )}&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&desc=${encodeURIComponent(
+          desc
+        )}&email=${encodeURIComponent(data.email)}`;
+
+        return NextResponse.json({
+          ok: true,
+          mode: "stripe_dev_simulator",
+          referenceCode,
+          totalQuote: calc.totalQuote,
+          depositDueNow: calc.depositDueNow,
+          redirectUrl: devCheckoutUrl,
+        });
+      }
+
       const pendingUrl = `/thank-you?ref=${encodeURIComponent(referenceCode)}&stripe=pending&total=${calc.totalQuote}&deposit=${calc.depositDueNow}`;
       return NextResponse.json({
         ok: true,
