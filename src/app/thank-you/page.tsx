@@ -10,6 +10,10 @@ import {
 } from "lucide-react";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import { Card } from "@/components/ui/Card";
+import {
+  isLocalDevJsonStoreEnabled,
+  markLocalQuoteBookedByRef,
+} from "@/server/db/localDevStore";
 
 export const metadata: Metadata = {
   title: "Quote & Booking Confirmation",
@@ -28,6 +32,7 @@ export default async function ThankYouPage({
     custom?: string;
     total?: string;
     deposit?: string;
+    session_id?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -39,6 +44,18 @@ export default async function ThankYouPage({
   const depositGbp = params.deposit;
   const minGbp = params.min;
   const maxGbp = params.max;
+
+  if (
+    isLocalDevJsonStoreEnabled() &&
+    isPaid &&
+    params.session_id === "cs_test_local" &&
+    params.ref
+  ) {
+    markLocalQuoteBookedByRef(params.ref, {
+      depositGbp,
+      sessionId: params.session_id,
+    });
+  }
 
   const whatsappText = `Hi Vectoremovals, here are photos/details for my quote reference ${reference}.`;
 

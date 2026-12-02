@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
+import {
+  createLocalCallbackLead,
+  isLocalDevJsonStoreEnabled,
+} from "@/server/db/localDevStore";
 import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { notifyNewContactLead } from "@/server/integrations/notifications";
 import { contactSubmissionSchema } from "@/server/validation/leads";
 
 export async function POST(request: Request) {
   try {
-    await ensureDatabaseReady();
-
     const body = await request.json();
     const parsed = contactSubmissionSchema.safeParse(body);
 
@@ -23,23 +25,35 @@ export async function POST(request: Request) {
 
     const data = parsed.data;
     const attr = data.attribution ?? {};
+    const callbackPayload = {
+      name: data.name,
+      phone: data.phone,
+      email: data.email,
+      topic: data.topic,
+      message: data.message,
+      gclid: attr.gclid,
+      gbraid: attr.gbraid,
+      wbraid: attr.wbraid,
+      utmSource: attr.utmSource,
+      utmMedium: attr.utmMedium,
+      utmCampaign: attr.utmCampaign,
+      landingPage: attr.landingPage,
+      referrer: attr.referrer,
+    };
+
+    if (isLocalDevJsonStoreEnabled()) {
+      const lead = createLocalCallbackLead(callbackPayload);
+      await notifyNewContactLead(lead);
+      return NextResponse.json(
+        { ok: true, id: lead.id, mode: "local_dev_json" },
+        { status: 201 }
+      );
+    }
+
+    await ensureDatabaseReady();
 
     const lead = await prisma.callbackLead.create({
-      data: {
-        name: data.name,
-        phone: data.phone,
-        email: data.email,
-        topic: data.topic,
-        message: data.message,
-        gclid: attr.gclid,
-        gbraid: attr.gbraid,
-        wbraid: attr.wbraid,
-        utmSource: attr.utmSource,
-        utmMedium: attr.utmMedium,
-        utmCampaign: attr.utmCampaign,
-        landingPage: attr.landingPage,
-        referrer: attr.referrer,
-      },
+      data: callbackPayload,
     });
 
     await notifyNewContactLead(lead);

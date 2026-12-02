@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  createLocalQuoteLead,
+  generateLocalReferenceCode,
+  isLocalDevJsonStoreEnabled,
+} from "@/server/db/localDevStore";
 import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { notifyNewQuoteLead } from "@/server/integrations/notifications";
 import { calculateBallparkEstimate } from "@/server/services/estimator";
@@ -6,7 +11,6 @@ import { generateReferenceCode } from "@/server/services/reference";
 import { quoteSubmissionSchema } from "@/server/validation/leads";
 
 export async function POST(request: Request) {
-  let validLocalPreviewCandidate = false;
   try {
     const body = await request.json();
     const parsed = quoteSubmissionSchema.safeParse(body);
@@ -27,9 +31,6 @@ export async function POST(request: Request) {
       );
     }
 
-    validLocalPreviewCandidate = true;
-    await ensureDatabaseReady();
-
     const data = parsed.data;
     const estimate = calculateBallparkEstimate({
       vanSize: data.vanSize,
@@ -43,7 +44,6 @@ export async function POST(request: Request) {
       needsStorage: data.needsStorage,
     });
 
-    const referenceCode = await generateReferenceCode();
     const attr = data.attribution ?? {};
     const customSummary = [
       data.isCustomQuote ? "Custom Quote (Circuit Breaker)" : null,
@@ -59,43 +59,70 @@ export async function POST(request: Request) {
       .filter(Boolean)
       .join("\n");
 
+    const leadPayload = {
+      internalNotes: data.isCustomQuote ? customSummary || "Custom Quote" : undefined,
+      fullName: data.fullName,
+      phone: data.phone,
+      email: data.email,
+      moveDate: data.moveDate,
+      preferredTime: data.preferredTime,
+      fromAddress: data.fromAddress,
+      fromPostcode: data.fromPostcode.toUpperCase(),
+      fromFloor: data.fromFloor,
+      fromLift: data.fromLift,
+      toAddress: data.toAddress,
+      toPostcode: data.toPostcode.toUpperCase(),
+      toFloor: data.toFloor,
+      toLift: data.toLift,
+      moveType: data.moveType,
+      vanSize: data.vanSize,
+      helpers: data.helpers,
+      largeItems: data.largeItems,
+      approxBoxes: data.approxBoxes,
+      needsStorage: data.needsStorage,
+      needsPacking: data.needsPacking,
+      specialInstructions: mergedInstructions || undefined,
+      estimatedMinGbp: data.isCustomQuote ? null : estimate?.minGbp,
+      estimatedMaxGbp: data.isCustomQuote ? null : estimate?.maxGbp,
+      gclid: attr.gclid,
+      gbraid: attr.gbraid,
+      wbraid: attr.wbraid,
+      utmSource: attr.utmSource,
+      utmMedium: attr.utmMedium,
+      utmCampaign: attr.utmCampaign,
+      utmTerm: attr.utmTerm,
+      utmContent: attr.utmContent,
+      landingPage: attr.landingPage,
+      referrer: attr.referrer,
+    };
+
+    if (isLocalDevJsonStoreEnabled()) {
+      const referenceCode = generateLocalReferenceCode();
+      const lead = createLocalQuoteLead({
+        referenceCode,
+        ...leadPayload,
+      });
+
+      await notifyNewQuoteLead(lead);
+
+      return NextResponse.json(
+        {
+          ok: true,
+          id: lead.id,
+          referenceCode: lead.referenceCode,
+          estimate,
+          mode: "local_dev_json",
+        },
+        { status: 201 }
+      );
+    }
+
+    await ensureDatabaseReady();
+    const referenceCode = await generateReferenceCode();
     const lead = await prisma.quoteLead.create({
       data: {
         referenceCode,
-        internalNotes: data.isCustomQuote ? customSummary || "Custom Quote" : undefined,
-        fullName: data.fullName,
-        phone: data.phone,
-        email: data.email,
-        moveDate: data.moveDate,
-        preferredTime: data.preferredTime,
-        fromAddress: data.fromAddress,
-        fromPostcode: data.fromPostcode.toUpperCase(),
-        fromFloor: data.fromFloor,
-        fromLift: data.fromLift,
-        toAddress: data.toAddress,
-        toPostcode: data.toPostcode.toUpperCase(),
-        toFloor: data.toFloor,
-        toLift: data.toLift,
-        moveType: data.moveType,
-        vanSize: data.vanSize,
-        helpers: data.helpers,
-        largeItems: data.largeItems,
-        approxBoxes: data.approxBoxes,
-        needsStorage: data.needsStorage,
-        needsPacking: data.needsPacking,
-        specialInstructions: mergedInstructions || undefined,
-        estimatedMinGbp: data.isCustomQuote ? null : estimate?.minGbp,
-        estimatedMaxGbp: data.isCustomQuote ? null : estimate?.maxGbp,
-        gclid: attr.gclid,
-        gbraid: attr.gbraid,
-        wbraid: attr.wbraid,
-        utmSource: attr.utmSource,
-        utmMedium: attr.utmMedium,
-        utmCampaign: attr.utmCampaign,
-        utmTerm: attr.utmTerm,
-        utmContent: attr.utmContent,
-        landingPage: attr.landingPage,
-        referrer: attr.referrer,
+        ...leadPayload,
       },
     });
 
@@ -112,25 +139,6 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("[api/quotes] Failed to create quote lead:", error);
-
-    const isLocalPreviewNoMysql =
-      validLocalPreviewCandidate &&
-      process.env.NODE_ENV !== "production" &&
-      !process.env.DATABASE_URL?.trim().startsWith("mysql://");
-
-    if (isLocalPreviewNoMysql) {
-      const fallbackRef = `VR-${Math.floor(1000 + Math.random() * 9000)}`;
-      return NextResponse.json(
-        {
-          ok: true,
-          id: "local-dev",
-          referenceCode: fallbackRef,
-          estimate: null,
-          mode: "local_dev_preview",
-        },
-        { status: 201 }
-      );
-    }
 
     const code =
       typeof error === "object" &&

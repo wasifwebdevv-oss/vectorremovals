@@ -89,6 +89,9 @@ export default function AdminLeadsPage() {
   const [quotes, setQuotes] = useState<QuoteLeadRecord[]>([]);
   const [callbacks, setCallbacks] = useState<CallbackLeadRecord[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [storageMode, setStorageMode] = useState<"mysql" | "local-dev-json" | null>(
+    null
+  );
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"quotes" | "callbacks">("quotes");
@@ -116,11 +119,13 @@ export default function AdminLeadsPage() {
         quotes: QuoteLeadRecord[];
         callbacks: CallbackLeadRecord[];
         stats: AdminStats;
+        storageMode?: "mysql" | "local-dev-json";
       };
       if (data.ok) {
         setQuotes(data.quotes);
         setCallbacks(data.callbacks);
         setStats(data.stats);
+        setStorageMode(data.storageMode ?? null);
         setAuthState("logged_in");
       }
     } finally {
@@ -316,6 +321,18 @@ export default function AdminLeadsPage() {
       </header>
 
       <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 space-y-6">
+        {storageMode === "local-dev-json" && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-medium text-amber-900 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Local Dev JSON Store active (<code>.local-dev-store.json</code>) —
+              no local MySQL required. Production continues using MySQL.
+            </span>
+            <span className="rounded bg-amber-200/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+              LOCAL DEV STORE
+            </span>
+          </div>
+        )}
+
         {/* Stats Row */}
         {stats && (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">

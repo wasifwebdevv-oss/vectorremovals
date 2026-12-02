@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import {
+  getLocalQuoteCount,
+  isLocalDevJsonStoreEnabled,
+} from "@/server/db/localDevStore";
+import {
   ensureDatabaseReady,
   getDatabaseRuntimeMode,
   getSafeDatabaseDiagnostics,
@@ -13,6 +17,17 @@ function scrubCredentials(message: string): string {
 }
 
 export async function GET() {
+  if (isLocalDevJsonStoreEnabled()) {
+    return NextResponse.json({
+      status: "ok",
+      database: "local-dev-json",
+      mode: "local-dev-json",
+      tablesReady: true,
+      quoteCount: getLocalQuoteCount(),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   try {
     await ensureDatabaseReady();
     const quoteCount = await prisma.quoteLead.count();

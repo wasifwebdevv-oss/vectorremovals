@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/server/auth/admin";
+import {
+  isLocalDevJsonStoreEnabled,
+  listLocalLeads,
+} from "@/server/db/localDevStore";
 import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 
 export async function GET(request: Request) {
@@ -8,11 +12,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  await ensureDatabaseReady();
-
   const { searchParams } = new URL(request.url);
   const statusFilter = searchParams.get("status") || "";
   const query = (searchParams.get("q") || "").trim();
+
+  if (isLocalDevJsonStoreEnabled()) {
+    const localData = listLocalLeads({ status: statusFilter, q: query });
+    return NextResponse.json({
+      ok: true,
+      ...localData,
+      storageMode: "local-dev-json",
+    });
+  }
+
+  await ensureDatabaseReady();
 
   const whereQuote = {
     ...(statusFilter && statusFilter !== "ALL" ? { status: statusFilter } : {}),
@@ -59,5 +72,6 @@ export async function GET(request: Request) {
     quotes,
     callbacks,
     stats,
+    storageMode: "mysql",
   });
 }

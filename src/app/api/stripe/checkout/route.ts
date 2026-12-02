@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { z } from "zod";
+import {
+  createLocalQuoteLead,
+  generateLocalReferenceCode,
+  isLocalDevJsonStoreEnabled,
+} from "@/server/db/localDevStore";
 import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { notifyNewQuoteLead } from "@/server/integrations/notifications";
 import { generateReferenceCode } from "@/server/services/reference";
@@ -128,59 +133,73 @@ export async function POST(request: Request) {
     let referenceCode = `VR-${Math.floor(1000 + Math.random() * 9000)}`;
     let leadId = "";
 
+    const quoteLeadData = {
+      status: "QUOTED",
+      internalNotes: [
+        `Automated 6-Step Funnel Quote`,
+        `Total: ${formatGbp(calc.totalQuote)} | 25% Deposit: ${formatGbp(calc.depositDueNow)}`,
+        `Base (${propertyLabel}): ${formatGbp(calc.baseRate)}, Distance (${data.distanceMiles} mi): ${formatGbp(calc.distanceFee)}`,
+        `Access: Pickup ${formatGbp(calc.pickupAccessFee)} / Drop-off ${formatGbp(calc.dropoffAccessFee)}`,
+        `Extras: Packing ${formatGbp(calc.packingFee)}, Dismantling (${data.dismantleCount}): ${formatGbp(calc.dismantleFee)}`,
+        `Multiplier: ${calc.peakReason} (${calc.peakAdjustment >= 0 ? "+" : ""}${formatGbp(calc.peakAdjustment)})`,
+      ].join(" | "),
+      fullName: data.fullName,
+      phone: data.phone,
+      email: data.email,
+      moveDate: data.moveDate,
+      preferredTime: data.preferredTime,
+      fromAddress: data.fromAddress,
+      fromPostcode,
+      fromFloor: data.pickupAccess,
+      fromLift: data.pickupLongCarry ? "long-carry" : "standard",
+      toAddress: data.toAddress,
+      toPostcode,
+      toFloor: data.dropoffAccess,
+      toLift: data.dropoffLongCarry ? "long-carry" : "standard",
+      moveType: data.propertySize,
+      vanSize: "luton-van",
+      helpers: "driver-1-helper",
+      largeItems: data.dismantleCount
+        ? `${data.dismantleCount} item(s) to dismantle/reassemble`
+        : undefined,
+      needsPacking: data.fullPacking,
+      needsStorage: false,
+      specialInstructions: `Distance: ${data.distanceMiles} mi | Peak rule: ${calc.peakReason}`,
+      estimatedMinGbp: Math.round(calc.totalQuote),
+      estimatedMaxGbp: Math.round(calc.totalQuote),
+      gclid: attr.gclid,
+      gbraid: attr.gbraid,
+      wbraid: attr.wbraid,
+      utmSource: attr.utmSource,
+      utmMedium: attr.utmMedium,
+      utmCampaign: attr.utmCampaign,
+      utmTerm: attr.utmTerm,
+      utmContent: attr.utmContent,
+      landingPage: attr.landingPage,
+      referrer: attr.referrer,
+    };
+
     try {
-      await ensureDatabaseReady();
-      referenceCode = await generateReferenceCode();
-      const lead = await prisma.quoteLead.create({
-        data: {
+      if (isLocalDevJsonStoreEnabled()) {
+        referenceCode = generateLocalReferenceCode();
+        const lead = createLocalQuoteLead({
           referenceCode,
-          status: "QUOTED",
-          internalNotes: [
-            `Automated 6-Step Funnel Quote`,
-            `Total: ${formatGbp(calc.totalQuote)} | 25% Deposit: ${formatGbp(calc.depositDueNow)}`,
-            `Base (${propertyLabel}): ${formatGbp(calc.baseRate)}, Distance (${data.distanceMiles} mi): ${formatGbp(calc.distanceFee)}`,
-            `Access: Pickup ${formatGbp(calc.pickupAccessFee)} / Drop-off ${formatGbp(calc.dropoffAccessFee)}`,
-            `Extras: Packing ${formatGbp(calc.packingFee)}, Dismantling (${data.dismantleCount}): ${formatGbp(calc.dismantleFee)}`,
-            `Multiplier: ${calc.peakReason} (${calc.peakAdjustment >= 0 ? "+" : ""}${formatGbp(calc.peakAdjustment)})`,
-          ].join(" | "),
-          fullName: data.fullName,
-          phone: data.phone,
-          email: data.email,
-          moveDate: data.moveDate,
-          preferredTime: data.preferredTime,
-          fromAddress: data.fromAddress,
-          fromPostcode,
-          fromFloor: data.pickupAccess,
-          fromLift: data.pickupLongCarry ? "long-carry" : "standard",
-          toAddress: data.toAddress,
-          toPostcode,
-          toFloor: data.dropoffAccess,
-          toLift: data.dropoffLongCarry ? "long-carry" : "standard",
-          moveType: data.propertySize,
-          vanSize: "luton-van",
-          helpers: "driver-1-helper",
-          largeItems: data.dismantleCount
-            ? `${data.dismantleCount} item(s) to dismantle/reassemble`
-            : undefined,
-          needsPacking: data.fullPacking,
-          needsStorage: false,
-          specialInstructions: `Distance: ${data.distanceMiles} mi | Peak rule: ${calc.peakReason}`,
-          estimatedMinGbp: Math.round(calc.totalQuote),
-          estimatedMaxGbp: Math.round(calc.totalQuote),
-          gclid: attr.gclid,
-          gbraid: attr.gbraid,
-          wbraid: attr.wbraid,
-          utmSource: attr.utmSource,
-          utmMedium: attr.utmMedium,
-          utmCampaign: attr.utmCampaign,
-          utmTerm: attr.utmTerm,
-          utmContent: attr.utmContent,
-          landingPage: attr.landingPage,
-          referrer: attr.referrer,
-        },
-      });
-      leadId = lead.id;
-      await notifyNewQuoteLead(lead);
+          ...quoteLeadData,
+        });
+        leadId = lead.id;
+        await notifyNewQuoteLead(lead);
+      } else {
+        await ensureDatabaseReady();
+        referenceCode = await generateReferenceCode();
+        const lead = await prisma.quoteLead.create({
+          data: {
+            referenceCode,
+            ...quoteLeadData,
+          },
+        });
+        leadId = lead.id;
+        await notifyNewQuoteLead(lead);
+      }
     } catch (dbErr) {
       console.warn("[api/stripe/checkout] Non-fatal DB save error:", dbErr);
     }

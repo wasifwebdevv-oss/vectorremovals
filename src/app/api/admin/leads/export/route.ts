@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/server/auth/admin";
+import {
+  getAllLocalQuoteLeads,
+  isLocalDevJsonStoreEnabled,
+} from "@/server/db/localDevStore";
 import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 
 function escapeCsvCell(value: unknown): string {
@@ -17,11 +21,12 @@ export async function GET() {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  await ensureDatabaseReady();
-
-  const leads = await prisma.quoteLead.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+  const leads = isLocalDevJsonStoreEnabled()
+    ? getAllLocalQuoteLeads()
+    : (await ensureDatabaseReady(),
+      await prisma.quoteLead.findMany({
+        orderBy: { createdAt: "desc" },
+      }));
 
   const headers = [
     "referenceCode",
