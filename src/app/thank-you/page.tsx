@@ -12,21 +12,49 @@ import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import { Card } from "@/components/ui/Card";
 
 export const metadata: Metadata = {
-  title: "Quote Request Received",
+  title: "Quote & Booking Confirmation",
   robots: { index: false, follow: false },
 };
 
 export default async function ThankYouPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string; min?: string; max?: string }>;
+  searchParams: Promise<{
+    ref?: string;
+    min?: string;
+    max?: string;
+    paid?: string;
+    stripe?: string;
+    custom?: string;
+    total?: string;
+    deposit?: string;
+  }>;
 }) {
   const params = await searchParams;
   const reference = params.ref || "VR-1000";
+  const isPaid = params.paid === "1";
+  const isStripePending = params.stripe === "pending";
+  const isCustom = params.custom === "1";
+  const totalGbp = params.total;
+  const depositGbp = params.deposit;
   const minGbp = params.min;
   const maxGbp = params.max;
 
   const whatsappText = `Hi Vectoremovals, here are photos/details for my quote reference ${reference}.`;
+
+  const headline = isPaid
+    ? "Booking Confirmed — 25% Deposit Received"
+    : isCustom
+    ? "Custom Quote Request Received"
+    : isStripePending
+    ? "Quote Saved — Our Team Will Send Your Payment Link"
+    : "Thank You — Your Quote Request Is Confirmed";
+
+  const subtitle = isPaid
+    ? "Your moving crew and Luton van are reserved. We have emailed your booking receipt and schedule summary."
+    : isCustom
+    ? "Because your move includes bespoke requirements, our senior coordinator is reviewing your captured details and will reply within 2 hours (7am – 9pm)."
+    : "Our UK move coordinator has received your details and will confirm everything within 2 hours (7am – 9pm).";
 
   return (
     <section className="bg-brand-muted py-14 sm:py-20">
@@ -37,18 +65,35 @@ export default async function ThankYouPage({
           </div>
 
           <p className="mt-4 text-xs font-bold uppercase tracking-widest text-brand-orange">
-            Quote Reference: {reference}
+            Booking Reference: {reference}
           </p>
           <h1 className="mt-2 font-heading text-3xl font-extrabold text-brand-purple sm:text-4xl">
-            Thank You — Your Quote Request Is Confirmed
+            {headline}
           </h1>
-          <p className="mt-3 text-sm sm:text-base text-slate-600">
-            Our UK move coordinator has received your details and will contact
-            you with your fixed, guaranteed price within{" "}
-            <strong className="text-slate-900">2 hours</strong> (7am – 9pm).
-          </p>
+          <p className="mt-3 text-sm sm:text-base text-slate-600">{subtitle}</p>
 
-          {minGbp && maxGbp && (
+          {totalGbp && depositGbp && (
+            <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-center">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Total Fixed Quote
+                </p>
+                <p className="mt-0.5 font-heading text-2xl font-extrabold text-brand-purple">
+                  £{Number(totalGbp).toFixed(2)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-brand-orange">
+                  {isPaid ? "25% Deposit Paid" : "25% Deposit Amount"}
+                </p>
+                <p className="mt-0.5 font-heading text-2xl font-extrabold text-emerald-700">
+                  £{Number(depositGbp).toFixed(2)}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {!totalGbp && minGbp && maxGbp && (
             <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-brand-orange">
                 Your Indicative Guide Estimate
@@ -64,17 +109,17 @@ export default async function ThankYouPage({
               {
                 icon: Clock,
                 title: "1. Crew & Route Check",
-                desc: "We verify access, parking, and mileage for your exact postcodes.",
+                desc: "We confirm access, parking, and arrival timing for your postcodes.",
               },
               {
                 icon: Phone,
-                title: "2. Fixed Price Sent",
-                desc: "You receive a clear written quote via email, phone, or WhatsApp.",
+                title: "2. Written Confirmation",
+                desc: "All quote and schedule details are logged under your reference code.",
               },
               {
                 icon: Camera,
                 title: "3. Optional Photos",
-                desc: "Send quick room photos on WhatsApp if you want an even faster fixed price.",
+                desc: "Send quick room photos on WhatsApp anytime to help our crew prepare.",
               },
             ].map((step) => {
               const Icon = step.icon;

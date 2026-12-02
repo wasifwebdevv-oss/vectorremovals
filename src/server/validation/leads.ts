@@ -22,6 +22,7 @@ export const attributionSchema = z.object({
 });
 
 export const quoteSubmissionSchema = z.object({
+  isCustomQuote: z.boolean().optional().default(false),
   fullName: z.string().trim().min(2, "Please enter your full name").max(120),
   phone: z
     .string()
@@ -30,22 +31,77 @@ export const quoteSubmissionSchema = z.object({
     .max(30),
   email: z.string().trim().email("Please enter a valid email address").max(160),
 
-  moveDate: z.string().trim().min(1, "Please choose a preferred moving date").max(40),
-  preferredTime: z.string().trim().min(1, "Please select a preferred time slot").max(60),
+  moveDate: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v) => v || "To be confirmed"),
+  preferredTime: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((v) => v || "Flexible"),
 
-  fromAddress: z.string().trim().min(3, "Please enter your pickup address").max(250),
+  fromAddress: z
+    .string()
+    .trim()
+    .max(250)
+    .optional()
+    .transform((v) => v || "To be confirmed"),
   fromPostcode: z.string().trim().min(2, "Please enter pickup postcode").max(20),
-  fromFloor: z.string().trim().min(1, "Select pickup floor").max(40),
-  fromLift: z.string().trim().min(1, "Select lift availability").max(20),
+  fromFloor: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v) => v || "ground-or-lift"),
+  fromLift: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .transform((v) => v || "standard"),
 
-  toAddress: z.string().trim().min(3, "Please enter your drop-off address").max(250),
+  toAddress: z
+    .string()
+    .trim()
+    .max(250)
+    .optional()
+    .transform((v) => v || "To be confirmed"),
   toPostcode: z.string().trim().min(2, "Please enter drop-off postcode").max(20),
-  toFloor: z.string().trim().min(1, "Select drop-off floor").max(40),
-  toLift: z.string().trim().min(1, "Select lift availability").max(20),
+  toFloor: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v) => v || "ground-or-lift"),
+  toLift: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .transform((v) => v || "standard"),
 
-  moveType: z.string().trim().min(1, "Please select your move type").max(60),
-  vanSize: z.string().trim().min(1, "Please select a van size").max(60),
-  helpers: z.string().trim().min(1, "Please select helpers needed").max(60),
+  moveType: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((v) => v || "custom"),
+  vanSize: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((v) => v || "not-sure"),
+  helpers: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((v) => v || "driver-2-helpers"),
   largeItems: optionalTrimmedString,
   approxBoxes: z
     .union([z.number(), z.string(), z.null(), z.undefined()])
@@ -57,6 +113,8 @@ export const quoteSubmissionSchema = z.object({
   needsStorage: z.boolean().optional().default(false),
   needsPacking: z.boolean().optional().default(false),
   specialInstructions: optionalTrimmedString,
+  distanceMiles: z.number().min(0).max(5000).optional(),
+  circuitBreakerReasons: z.array(z.string().max(300)).optional(),
 
   attribution: attributionSchema.optional(),
 });

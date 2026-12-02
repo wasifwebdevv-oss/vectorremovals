@@ -43,10 +43,24 @@ export async function POST(request: Request) {
 
     const referenceCode = await generateReferenceCode();
     const attr = data.attribution ?? {};
+    const customSummary = [
+      data.isCustomQuote ? "Custom Quote (Circuit Breaker)" : null,
+      data.distanceMiles !== undefined ? `Distance: ${data.distanceMiles} mi` : null,
+      data.circuitBreakerReasons?.length
+        ? `Triggers: ${data.circuitBreakerReasons.join("; ")}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    const mergedInstructions = [customSummary, data.specialInstructions]
+      .filter(Boolean)
+      .join("\n");
 
     const lead = await prisma.quoteLead.create({
       data: {
         referenceCode,
+        internalNotes: data.isCustomQuote ? customSummary || "Custom Quote" : undefined,
         fullName: data.fullName,
         phone: data.phone,
         email: data.email,
@@ -67,9 +81,9 @@ export async function POST(request: Request) {
         approxBoxes: data.approxBoxes,
         needsStorage: data.needsStorage,
         needsPacking: data.needsPacking,
-        specialInstructions: data.specialInstructions,
-        estimatedMinGbp: estimate?.minGbp,
-        estimatedMaxGbp: estimate?.maxGbp,
+        specialInstructions: mergedInstructions || undefined,
+        estimatedMinGbp: data.isCustomQuote ? null : estimate?.minGbp,
+        estimatedMaxGbp: data.isCustomQuote ? null : estimate?.maxGbp,
         gclid: attr.gclid,
         gbraid: attr.gbraid,
         wbraid: attr.wbraid,
