@@ -780,11 +780,11 @@ export function QuoteFunnel({
                         Out of Automated Service Area
                       </h4>
                       <p className="mt-1 text-sm text-red-800">
-                        Our instant online booking currently covers Greater
-                        London, Home Counties, Manchester &amp; Birmingham
-                        pickups. Call or WhatsApp us to check special availability
-                        for{" "}
-                        <strong>{normalizeUkPostcode(fromPostcode)}</strong>.
+                        Our instant online booking covers UK mainland pickups
+                        (England, Wales &amp; Scotland). For offshore or island
+                        moves from{" "}
+                        <strong>{normalizeUkPostcode(fromPostcode)}</strong>,
+                        please call or WhatsApp us for ferry &amp; route pricing.
                       </p>
                       <div className="mt-4 flex flex-wrap gap-3">
                         <a
