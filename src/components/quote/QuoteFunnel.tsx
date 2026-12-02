@@ -41,7 +41,7 @@ import {
   evaluateMoveDateMultiplier,
   formatGbp,
   isPickupInServiceArea,
-  isValidUkPostcode,
+  isValidUkPostcodeOrOutcode,
   normalizeUkPostcode,
 } from "@/lib/quoteCalculator";
 import { getAttribution } from "@/lib/attribution";
@@ -190,9 +190,9 @@ export function QuoteFunnel({
     setStepError("");
     setDistanceLookupNote("");
 
-    if (!isValidUkPostcode(fromPostcode) || !isValidUkPostcode(toPostcode)) {
+    if (!isValidUkPostcodeOrOutcode(fromPostcode) || !isValidUkPostcodeOrOutcode(toPostcode)) {
       setStepError(
-        "Enter valid full UK postcodes (e.g. E11 2AB and SW1A 1AA) to calculate distance."
+        "Enter valid UK postcodes (e.g. E11 1AA or E11 and SW1A 1AA) to calculate distance."
       );
       return null;
     }
@@ -215,6 +215,7 @@ export function QuoteFunnel({
         distanceMiles?: number;
         fromPostcode?: string;
         toPostcode?: string;
+        precision?: "exact" | "outcode";
         error?: string;
       };
 
@@ -223,7 +224,9 @@ export function QuoteFunnel({
         if (data.fromPostcode) setFromPostcode(data.fromPostcode);
         if (data.toPostcode) setToPostcode(data.toPostcode);
         setDistanceLookupNote(
-          `Estimated UK driving distance: ${data.distanceMiles} miles`
+          data.precision === "outcode"
+            ? `Calculated UK driving distance: ${data.distanceMiles} miles (estimated via postcode district)`
+            : `Calculated UK driving distance: ${data.distanceMiles} miles`
         );
         return data.distanceMiles;
       }
@@ -247,8 +250,8 @@ export function QuoteFunnel({
     setStepError("");
 
     if (step === 1) {
-      if (!isValidUkPostcode(fromPostcode)) {
-        setStepError("Please enter a valid full UK pickup postcode (e.g. E11 2AB).");
+      if (!isValidUkPostcodeOrOutcode(fromPostcode)) {
+        setStepError("Please enter a valid UK pickup postcode (e.g. E11 1AA or E11).");
         return;
       }
       if (!isPickupInServiceArea(fromPostcode)) {
@@ -257,8 +260,8 @@ export function QuoteFunnel({
       }
       setOutOfAreaBlocked(false);
 
-      if (!isValidUkPostcode(toPostcode)) {
-        setStepError("Please enter a valid full UK drop-off postcode (e.g. SW1A 1AA).");
+      if (!isValidUkPostcodeOrOutcode(toPostcode)) {
+        setStepError("Please enter a valid UK drop-off postcode (e.g. SW1A 1AA or SW1A).");
         return;
       }
 
@@ -752,8 +755,10 @@ export function QuoteFunnel({
                     onChange={(e) => {
                       setFromPostcode(e.target.value);
                       setOutOfAreaBlocked(false);
+                      setDistanceInput("");
+                      setDistanceLookupNote("");
                     }}
-                    placeholder="e.g. E11 2AB"
+                    placeholder="e.g. E11 1AA"
                     className="uppercase placeholder:normal-case"
                   />
                 </div>
@@ -763,7 +768,11 @@ export function QuoteFunnel({
                   </label>
                   <Input
                     value={toPostcode}
-                    onChange={(e) => setToPostcode(e.target.value)}
+                    onChange={(e) => {
+                      setToPostcode(e.target.value);
+                      setDistanceInput("");
+                      setDistanceLookupNote("");
+                    }}
                     placeholder="e.g. SW1A 1AA"
                     className="uppercase placeholder:normal-case"
                   />

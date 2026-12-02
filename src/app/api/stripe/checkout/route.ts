@@ -9,7 +9,7 @@ import {
   calculateFunnelQuote,
   formatGbp,
   isPickupInServiceArea,
-  isValidUkPostcode,
+  isValidUkPostcodeOrOutcode,
   normalizeUkPostcode,
 } from "@/lib/quoteCalculator";
 import {
@@ -25,8 +25,8 @@ const checkoutSchema = z.object({
   fromAddress: z.string().trim().min(3, "Please enter your pickup street address").max(250),
   toAddress: z.string().trim().min(3, "Please enter your drop-off street address").max(250),
 
-  fromPostcode: z.string().trim().min(5).max(15),
-  toPostcode: z.string().trim().min(5).max(15),
+  fromPostcode: z.string().trim().min(2).max(15),
+  toPostcode: z.string().trim().min(2).max(15),
   distanceMiles: z.number().min(0).max(1500),
   propertySize: z.enum(["studio-1bed", "2bed", "3bed", "4bed-plus", "commercial"]),
   pickupAccess: z.enum(["ground-or-lift", "stairs-1-2", "stairs-3-plus"]),
@@ -70,9 +70,12 @@ export async function POST(request: Request) {
     }
 
     const data = parsed.data;
-    if (!isValidUkPostcode(data.fromPostcode) || !isValidUkPostcode(data.toPostcode)) {
+    if (
+      !isValidUkPostcodeOrOutcode(data.fromPostcode) ||
+      !isValidUkPostcodeOrOutcode(data.toPostcode)
+    ) {
       return NextResponse.json(
-        { ok: false, error: "Please enter valid full UK postcodes." },
+        { ok: false, error: "Please enter valid UK postcodes." },
         { status: 400 }
       );
     }

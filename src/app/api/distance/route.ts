@@ -1,13 +1,26 @@
 import { NextResponse } from "next/server";
-import { isValidUkPostcode, normalizeUkPostcode } from "@/lib/quoteCalculator";
+import {
+  extractUkOutcode,
+  isValidUkPostcode,
+  isValidUkPostcodeOrOutcode,
+  normalizeUkPostcode,
+} from "@/lib/quoteCalculator";
 
-interface PostcodesIoResult {
+interface PostcodesIoLookup {
   status: number;
   result?: {
-    postcode: string;
-    latitude: number;
-    longitude: number;
+    postcode?: string;
+    outcode?: string;
+    latitude?: number | null;
+    longitude?: number | null;
   };
+}
+
+interface ResolvedCoords {
+  label: string;
+  latitude: number;
+  longitude: number;
+  precision: "exact" | "outcode";
 }
 
 function toRadians(deg: number): number {
@@ -31,16 +44,70 @@ function haversineMiles(
   return 2 * earthRadiusMiles * Math.asin(Math.sqrt(a));
 }
 
-async function lookupPostcode(postcode: string) {
-  const compact = encodeURIComponent(postcode.replace(/\s+/g, ""));
-  const res = await fetch(`https://api.postcodes.io/postcodes/${compact}`, {
-    signal: AbortSignal.timeout(4500),
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as PostcodesIoResult;
-  if (data.status !== 200 || !data.result) return null;
-  return data.result;
+async function fetchCoords(
+  url: string,
+  fallbackLabel: string,
+  precision: "exact" | "outcode"
+): Promise<ResolvedCoords | null> {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(4500),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as PostcodesIoLookup;
+    if (
+      data.status !== 200 ||
+      !data.result ||
+      typeof data.result.latitude !== "number" ||
+      typeof data.result.longitude !== "number"
+    ) {
+      return null;
+    }
+
+    return {
+      label: data.result.postcode || fallbackLabel,
+      latitude: data.result.latitude,
+      longitude: data.result.longitude,
+      precision,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function lookupUkPostcodeResilient(
+  normalizedInput: string
+): Promise<ResolvedCoords | null> {
+  const compact = encodeURIComponent(normalizedInput.replace(/\s+/g, ""));
+
+  if (isValidUkPostcode(normalizedInput)) {
+    // Tier 1: active full UK postcode
+    const active = await fetchCoords(
+      `https://api.postcodes.io/postcodes/${compact}`,
+      normalizedInput,
+      "exact"
+    );
+    if (active) return active;
+
+    // Tier 2: terminated UK postcode
+    const terminated = await fetchCoords(
+      `https://api.postcodes.io/terminated_postcodes/${compact}`,
+      normalizedInput,
+      "exact"
+    );
+    if (terminated) return terminated;
+  }
+
+  // Tier 3: outward postcode district centroid (handles new builds, test postcodes like E11 2AB, and outcode-only entries like E11)
+  const outcode = extractUkOutcode(normalizedInput);
+  if (!outcode) return null;
+
+  return fetchCoords(
+    `https://api.postcodes.io/outcodes/${encodeURIComponent(outcode)}`,
+    normalizedInput,
+    "outcode"
+  );
 }
 
 export async function GET(request: Request) {
@@ -48,9 +115,13 @@ export async function GET(request: Request) {
   const rawFrom = searchParams.get("from") || "";
   const rawTo = searchParams.get("to") || "";
 
-  if (!isValidUkPostcode(rawFrom) || !isValidUkPostcode(rawTo)) {
+  if (!isValidUkPostcodeOrOutcode(rawFrom) || !isValidUkPostcodeOrOutcode(rawTo)) {
     return NextResponse.json(
-      { ok: false, error: "Enter valid full UK postcodes for both pickup and drop-off." },
+      {
+        ok: false,
+        error:
+          "Enter valid UK postcodes (e.g. E11 1AA or E11) for both pickup and drop-off.",
+      },
       { status: 400 }
     );
   }
@@ -64,14 +135,15 @@ export async function GET(request: Request) {
       distanceMiles: 0,
       fromPostcode,
       toPostcode,
+      precision: "exact",
       source: "exact-match",
     });
   }
 
   try {
     const [fromGeo, toGeo] = await Promise.all([
-      lookupPostcode(fromPostcode),
-      lookupPostcode(toPostcode),
+      lookupUkPostcodeResilient(fromPostcode),
+      lookupUkPostcodeResilient(toPostcode),
     ]);
 
     if (!fromGeo || !toGeo) {
@@ -93,12 +165,17 @@ export async function GET(request: Request) {
     );
     // Apply 1.25 UK road winding factor over straight-line distance
     const estimatedRoadMiles = Math.max(1, Math.round(straightLineMiles * 1.25));
+    const precision =
+      fromGeo.precision === "outcode" || toGeo.precision === "outcode"
+        ? "outcode"
+        : "exact";
 
     return NextResponse.json({
       ok: true,
       distanceMiles: estimatedRoadMiles,
-      fromPostcode: fromGeo.postcode,
-      toPostcode: toGeo.postcode,
+      fromPostcode: fromGeo.label,
+      toPostcode: toGeo.label,
+      precision,
       source: "postcodes.io",
     });
   } catch {

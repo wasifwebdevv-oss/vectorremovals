@@ -59,6 +59,7 @@ export interface QuoteCalculationResult {
 }
 
 const UK_POSTCODE_REGEX = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+const UK_OUTCODE_REGEX = /^[A-Z]{1,2}\d[A-Z\d]?$/i;
 const PREFIX_REGEX = /^([A-Z]{1,2})\d/;
 
 function roundCurrency(value: number): number {
@@ -67,12 +68,27 @@ function roundCurrency(value: number): number {
 
 export function normalizeUkPostcode(postcode: string): string {
   const cleaned = postcode.trim().toUpperCase().replace(/\s+/g, "");
+  if (UK_OUTCODE_REGEX.test(cleaned)) return cleaned;
   if (cleaned.length <= 3) return cleaned;
   return `${cleaned.slice(0, -3)} ${cleaned.slice(-3)}`;
 }
 
 export function isValidUkPostcode(postcode: string): boolean {
   return UK_POSTCODE_REGEX.test(postcode.trim());
+}
+
+export function isValidUkPostcodeOrOutcode(postcode: string): boolean {
+  const trimmed = postcode.trim();
+  return UK_POSTCODE_REGEX.test(trimmed) || UK_OUTCODE_REGEX.test(trimmed);
+}
+
+export function extractUkOutcode(postcode: string): string | null {
+  const compact = postcode.trim().toUpperCase().replace(/\s+/g, "");
+  if (UK_OUTCODE_REGEX.test(compact)) return compact;
+  if (UK_POSTCODE_REGEX.test(compact) && compact.length > 3) {
+    return compact.slice(0, -3);
+  }
+  return null;
 }
 
 export function extractUkPostcodePrefix(postcode: string): string | null {
