@@ -22,17 +22,17 @@ export function BrandLogo({
       ? "h-11 sm:h-12"
       : size === "sm"
       ? "h-8"
-      : "h-9 sm:h-10";
+      : "h-8 sm:h-10";
 
   const titleSize =
     size === "lg"
       ? "text-[22px] sm:text-2xl"
       : size === "sm"
       ? "text-lg"
-      : "text-xl sm:text-[22px]";
+      : "text-lg sm:text-[22px]";
 
   return (
-    <span className={cn("inline-flex items-center gap-2.5 select-none", className)}>
+    <span className={cn("inline-flex items-center gap-2 sm:gap-2.5 select-none min-w-0", className)}>
       <img
         src={emblemSrc}
         alt=""
@@ -57,7 +57,7 @@ export function BrandLogo({
         </span>
         <span
           className={cn(
-            "mt-1 text-[9px] sm:text-[9.5px] font-semibold uppercase tracking-[0.16em]",
+            "mt-1 text-[8px] sm:text-[9.5px] font-semibold uppercase tracking-[0.1em] sm:tracking-[0.16em]",
             variant === "dark" ? "text-slate-300" : "text-slate-500"
           )}
         >

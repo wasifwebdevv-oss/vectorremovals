@@ -87,10 +87,10 @@ export function Header() {
         </div>
 
         {/* Mobile Hamburger */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 md:hidden shrink-0">
           <Link
             href="/quote"
-            className="inline-flex items-center rounded-lg bg-brand-orange px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-brand-orange-hover"
+            className="hidden sm:inline-flex items-center rounded-lg bg-brand-orange px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-orange-hover whitespace-nowrap"
           >
             Free Quote
           </Link>
