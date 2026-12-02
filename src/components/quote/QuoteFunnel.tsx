@@ -24,6 +24,8 @@ import {
   ShieldCheck,
   Sparkles,
   Truck,
+  Wand2,
+  Wrench,
 } from "lucide-react";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import {
@@ -80,6 +82,11 @@ export function QuoteFunnel({
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const isTestModeAvailable =
+    process.env.NEXT_PUBLIC_QUOTE_TEST_MODE === "true" ||
+    searchParams.get("test") === "1";
+
+  const [testMode, setTestMode] = useState(isTestModeAvailable);
   const [step, setStep] = useState<number>(1);
   const [inCircuitBreaker, setInCircuitBreaker] = useState(false);
 
@@ -137,7 +144,44 @@ export function QuoteFunnel({
       if (mapped) setPropertySize(mapped);
       if (paramType === "packing") setFullPacking(true);
     }
+    if (searchParams.get("test") === "1") {
+      setTestMode(true);
+    }
   }, [searchParams]);
+
+  function fillSampleData() {
+    const target = new Date();
+    target.setUTCDate(target.getUTCDate() + 10);
+    while (target.getUTCDay() !== 5) {
+      target.setUTCDate(target.getUTCDate() + 1);
+    }
+    const sampleDate = target.toISOString().split("T")[0] || "2026-12-18";
+
+    setFromAddress("12 High Road, Leytonstone");
+    setFromPostcode("E11 1AA");
+    setToAddress("4 Whitehall, Westminster");
+    setToPostcode("SW1A 1AA");
+    setDistanceInput("11");
+    setDistanceLookupNote("Sample UK driving distance: 11 miles");
+    setOutOfAreaBlocked(false);
+
+    setPropertySize("2bed");
+    setPickupAccess("stairs-1-2");
+    setPickupLongCarry(true);
+    setDropoffAccess("ground-or-lift");
+    setDropoffLongCarry(false);
+    setFullPacking(false);
+    setDismantleCount(1);
+    setHasSpecialtyItems(false);
+    setMoveDate(sampleDate);
+    setPreferredTime("Morning (8am – 12pm)");
+
+    setFullName("Alex Tester");
+    setEmail("alex@example.co.uk");
+    setPhone("07700 900555");
+    setTermsAccepted(true);
+    setStepError("");
+  }
 
   const distanceMiles = useMemo(() => {
     const n = Number(distanceInput);
@@ -249,7 +293,17 @@ export function QuoteFunnel({
   async function handleNextStep() {
     setStepError("");
 
+    if (testMode) {
+      setOutOfAreaBlocked(false);
+      setStep((prev) => Math.min(6, prev + 1));
+      return;
+    }
+
     if (step === 1) {
+      if (fromAddress.trim().length < 3) {
+        setStepError("Please enter your full pickup street address.");
+        return;
+      }
       if (!isValidUkPostcodeOrOutcode(fromPostcode)) {
         setStepError("Please enter a valid UK pickup postcode (e.g. E11 1AA or E11).");
         return;
@@ -260,6 +314,10 @@ export function QuoteFunnel({
       }
       setOutOfAreaBlocked(false);
 
+      if (toAddress.trim().length < 3) {
+        setStepError("Please enter your full drop-off street address.");
+        return;
+      }
       if (!isValidUkPostcodeOrOutcode(toPostcode)) {
         setStepError("Please enter a valid UK drop-off postcode (e.g. SW1A 1AA or SW1A).");
         return;
@@ -426,6 +484,27 @@ export function QuoteFunnel({
     e.preventDefault();
     setStepError("");
 
+    if (
+      !fromAddress.trim() ||
+      !toAddress.trim() ||
+      !fromPostcode.trim() ||
+      !toPostcode.trim() ||
+      !propertySize ||
+      !moveDate
+    ) {
+      setStepError(
+        testMode
+          ? "Test Mode: Click 'Fill Sample Data' in the top bar (or complete Steps 1, 2 & 5) before testing deposit checkout."
+          : "Please complete your addresses, property size, and moving date before checkout."
+      );
+      return;
+    }
+
+    if (calculation.isCircuitBreaker) {
+      setInCircuitBreaker(true);
+      return;
+    }
+
     if (!termsAccepted) {
       setStepError(
         "Please tick the confirmation box verifying your property size and access details are accurate."
@@ -511,6 +590,59 @@ export function QuoteFunnel({
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-elevated">
+      {/* Developer Form Test Mode Bar */}
+      {isTestModeAvailable && (
+        <div className="mb-5 rounded-xl border border-amber-300 bg-amber-50/90 p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-amber-950">
+            <Wrench className="h-4 w-4 text-amber-700 shrink-0" />
+            <span>
+              <strong>Form Test Mode:</strong>{" "}
+              {testMode
+                ? "Free-roam ON — click any step number or Continue freely."
+                : "Strict customer validation ON."}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTestMode((v) => !v);
+                setStepError("");
+              }}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                testMode
+                  ? "bg-amber-700 text-white hover:bg-amber-800"
+                  : "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              Test Mode: {testMode ? "ON" : "OFF"}
+            </button>
+            {testMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={fillSampleData}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-purple px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-purple-light"
+                >
+                  <Wand2 className="h-3.5 w-3.5 text-brand-orange" />
+                  <span>Fill Sample Data</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInCircuitBreaker((v) => !v);
+                    setStepError("");
+                  }}
+                  className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  {inCircuitBreaker ? "Back to Steps" : "Preview Custom Quote"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Header & Live Price Indicator */}
       {!compactHeader && (
         <div className="mb-6 border-b border-slate-100 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -557,28 +689,51 @@ export function QuoteFunnel({
               const isCompleted = step > item.num;
               return (
                 <li key={item.num} className="flex flex-col items-center">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors ${
-                      isCompleted
-                        ? "bg-brand-orange text-white"
-                        : isActive
-                        ? "bg-brand-purple text-white ring-4 ring-brand-purple/15"
-                        : "bg-slate-100 text-slate-500"
+                  <button
+                    type="button"
+                    disabled={!testMode}
+                    onClick={() => {
+                      if (!testMode) return;
+                      setStepError("");
+                      setOutOfAreaBlocked(false);
+                      setStep(item.num);
+                    }}
+                    title={
+                      testMode
+                        ? `Jump to Step ${item.num}: ${item.label}`
+                        : undefined
+                    }
+                    className={`flex flex-col items-center group ${
+                      testMode ? "cursor-pointer" : "cursor-default"
                     }`}
                   >
-                    {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : item.num}
-                  </div>
-                  <span
-                    className={`mt-1.5 text-[10px] sm:text-xs font-semibold text-center leading-tight ${
-                      isActive
-                        ? "text-brand-purple"
-                        : isCompleted
-                        ? "text-brand-orange"
-                        : "text-slate-400"
-                    }`}
-                  >
-                    {item.label}
-                  </span>
+                    <div
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors ${
+                        isCompleted
+                          ? "bg-brand-orange text-white"
+                          : isActive
+                          ? "bg-brand-purple text-white ring-4 ring-brand-purple/15"
+                          : testMode
+                          ? "bg-slate-200 text-slate-700 group-hover:bg-brand-purple/20"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : item.num}
+                    </div>
+                    <span
+                      className={`mt-1.5 text-[10px] sm:text-xs font-semibold text-center leading-tight ${
+                        isActive
+                          ? "text-brand-purple"
+                          : isCompleted
+                          ? "text-brand-orange"
+                          : testMode
+                          ? "text-slate-600 group-hover:text-brand-purple"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </button>
                 </li>
               );
             })}
@@ -617,8 +772,16 @@ export function QuoteFunnel({
               Details Already Captured
             </p>
             <p>
-              <strong>Route:</strong> {normalizeUkPostcode(fromPostcode)} →{" "}
-              {normalizeUkPostcode(toPostcode)}
+              <strong>From:</strong>{" "}
+              {[fromAddress, normalizeUkPostcode(fromPostcode)]
+                .filter(Boolean)
+                .join(", ") || "Not entered"}
+            </p>
+            <p>
+              <strong>To:</strong>{" "}
+              {[toAddress, normalizeUkPostcode(toPostcode)]
+                .filter(Boolean)
+                .join(", ") || "Not entered"}
               {hasValidDistance ? ` (${distanceMiles} miles)` : ""}
             </p>
             {propertySize && (
@@ -737,45 +900,88 @@ export function QuoteFunnel({
               <div>
                 <h3 className="font-heading text-lg font-bold text-slate-900 flex items-center gap-2">
                   <MapPin className="h-5 w-5 text-brand-orange" />
-                  Step 1: Pickup, Drop-Off &amp; Mileage
+                  Step 1: Property Addresses &amp; Mileage
                 </h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Enter both UK postcodes. First 15 miles are included free;
-                  moves over 150 miles receive a bespoke quote.
+                  Enter both full UK addresses and postcodes. First 15 miles are
+                  included free; moves over 150 miles receive a bespoke quote.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    Pickup Postcode *
-                  </label>
-                  <Input
-                    value={fromPostcode}
-                    onChange={(e) => {
-                      setFromPostcode(e.target.value);
-                      setOutOfAreaBlocked(false);
-                      setDistanceInput("");
-                      setDistanceLookupNote("");
-                    }}
-                    placeholder="e.g. E11 1AA"
-                    className="uppercase placeholder:normal-case"
-                  />
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                {/* Moving From */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-purple text-xs font-bold text-white">
+                      A
+                    </span>
+                    <span className="font-heading text-sm font-bold text-slate-900">
+                      Moving From (Pickup Property)
+                    </span>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                      Full Pickup Street Address *
+                    </label>
+                    <Input
+                      value={fromAddress}
+                      onChange={(e) => setFromAddress(e.target.value)}
+                      placeholder="e.g. Flat 2, 12 High Road, Leytonstone"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                      Pickup Postcode *
+                    </label>
+                    <Input
+                      value={fromPostcode}
+                      onChange={(e) => {
+                        setFromPostcode(e.target.value);
+                        setOutOfAreaBlocked(false);
+                        setDistanceInput("");
+                        setDistanceLookupNote("");
+                      }}
+                      placeholder="e.g. E11 1AA"
+                      className="uppercase placeholder:normal-case"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    Drop-Off Postcode *
-                  </label>
-                  <Input
-                    value={toPostcode}
-                    onChange={(e) => {
-                      setToPostcode(e.target.value);
-                      setDistanceInput("");
-                      setDistanceLookupNote("");
-                    }}
-                    placeholder="e.g. SW1A 1AA"
-                    className="uppercase placeholder:normal-case"
-                  />
+
+                {/* Moving To */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-orange text-xs font-bold text-white">
+                      B
+                    </span>
+                    <span className="font-heading text-sm font-bold text-slate-900">
+                      Moving To (Drop-Off Property)
+                    </span>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                      Full Drop-Off Street Address *
+                    </label>
+                    <Input
+                      value={toAddress}
+                      onChange={(e) => setToAddress(e.target.value)}
+                      placeholder="e.g. 4 Whitehall, Westminster"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                      Drop-Off Postcode *
+                    </label>
+                    <Input
+                      value={toPostcode}
+                      onChange={(e) => {
+                        setToPostcode(e.target.value);
+                        setDistanceInput("");
+                        setDistanceLookupNote("");
+                      }}
+                      placeholder="e.g. SW1A 1AA"
+                      className="uppercase placeholder:normal-case"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1333,69 +1539,64 @@ export function QuoteFunnel({
                 </p>
               </div>
 
-              {/* Contact & Exact Street Addresses */}
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Full Name *
-                    </label>
-                    <Input
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Sarah Jenkins"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Email Address *
-                    </label>
-                    <Input
-                      required
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. sarah@example.co.uk"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      UK Phone Number *
-                    </label>
-                    <Input
-                      required
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="e.g. 07700 900123"
-                    />
-                  </div>
+              {/* Captured Addresses Summary */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                <div>
+                  <p className="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
+                    Moving From
+                  </p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    {fromAddress || "Address not entered"}
+                    {fromPostcode ? `, ${normalizeUkPostcode(fromPostcode)}` : ""}
+                  </p>
                 </div>
+                <div>
+                  <p className="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
+                    Moving To
+                  </p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    {toAddress || "Address not entered"}
+                    {toPostcode ? `, ${normalizeUkPostcode(toPostcode)}` : ""}
+                  </p>
+                </div>
+              </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Pickup Street Address ({normalizeUkPostcode(fromPostcode)}) *
-                    </label>
-                    <Input
-                      required
-                      value={fromAddress}
-                      onChange={(e) => setFromAddress(e.target.value)}
-                      placeholder="House/Flat No. & Street Name"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Drop-Off Street Address ({normalizeUkPostcode(toPostcode)}) *
-                    </label>
-                    <Input
-                      required
-                      value={toAddress}
-                      onChange={(e) => setToAddress(e.target.value)}
-                      placeholder="House/Flat No. & Street Name"
-                    />
-                  </div>
+              {/* Contact Details */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                    Full Name *
+                  </label>
+                  <Input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Sarah Jenkins"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                    Email Address *
+                  </label>
+                  <Input
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g. sarah@example.co.uk"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                    UK Phone Number *
+                  </label>
+                  <Input
+                    required
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 07700 900123"
+                  />
                 </div>
               </div>
 
