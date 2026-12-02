@@ -1,5 +1,17 @@
 import { PrismaClient } from "@prisma/client";
 
+function getNormalizedDatabaseUrl(): { url: string; hadWrappingQuotes: boolean } {
+  const raw = (process.env.DATABASE_URL || "").trim();
+  const hasDouble = raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2;
+  const hasSingle = raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2;
+  const hadWrappingQuotes = hasDouble || hasSingle;
+  const url = hadWrappingQuotes ? raw.slice(1, -1).trim() : raw;
+  return { url, hadWrappingQuotes };
+}
+
+const { url: normalizedDatabaseUrl, hadWrappingQuotes } =
+  getNormalizedDatabaseUrl();
+
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
   dbReadyPromise: Promise<void> | undefined;
@@ -8,6 +20,9 @@ const globalForPrisma = globalThis as unknown as {
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
+    ...(normalizedDatabaseUrl
+      ? { datasources: { db: { url: normalizedDatabaseUrl } } }
+      : {}),
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
@@ -17,6 +32,43 @@ if (process.env.NODE_ENV !== "production") {
 
 export function getDatabaseRuntimeMode(): "mysql" {
   return "mysql";
+}
+
+export function getSafeDatabaseDiagnostics() {
+  if (!normalizedDatabaseUrl) {
+    return {
+      hasDatabaseUrl: false,
+      hadWrappingQuotes,
+      urlValid: false,
+      protocol: null,
+      host: null,
+      port: null,
+      hasDatabaseName: false,
+    };
+  }
+
+  try {
+    const parsed = new URL(normalizedDatabaseUrl);
+    return {
+      hasDatabaseUrl: true,
+      hadWrappingQuotes,
+      urlValid: true,
+      protocol: parsed.protocol.replace(":", ""),
+      host: parsed.hostname || null,
+      port: parsed.port || "3306",
+      hasDatabaseName: Boolean(parsed.pathname && parsed.pathname !== "/"),
+    };
+  } catch {
+    return {
+      hasDatabaseUrl: true,
+      hadWrappingQuotes,
+      urlValid: false,
+      protocol: normalizedDatabaseUrl.split(":")[0] || null,
+      host: null,
+      port: null,
+      hasDatabaseName: false,
+    };
+  }
 }
 
 const MYSQL_DDL_STATEMENTS = [

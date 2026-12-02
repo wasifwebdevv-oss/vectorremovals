@@ -2,8 +2,15 @@ import { NextResponse } from "next/server";
 import {
   ensureDatabaseReady,
   getDatabaseRuntimeMode,
+  getSafeDatabaseDiagnostics,
   prisma,
 } from "@/server/db/prisma";
+
+function scrubCredentials(message: string): string {
+  const singleLine = message.replace(/\s+/g, " ").trim();
+  const scrubbed = singleLine.replace(/mysql:\/\/[^@\s]+@/gi, "mysql://***@");
+  return scrubbed.length > 240 ? scrubbed.slice(-240) : scrubbed;
+}
 
 export async function GET() {
   try {
@@ -19,12 +26,19 @@ export async function GET() {
     });
   } catch (error) {
     console.error("[api/health] DB error:", error);
-    const code =
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      typeof (error as { code?: unknown }).code === "string"
-        ? (error as { code: string }).code
+    const errObj =
+      typeof error === "object" && error !== null
+        ? (error as { errorCode?: unknown; code?: unknown; message?: unknown })
+        : {};
+    const errorCode =
+      typeof errObj.errorCode === "string"
+        ? errObj.errorCode
+        : typeof errObj.code === "string"
+        ? errObj.code
+        : undefined;
+    const reason =
+      typeof errObj.message === "string"
+        ? scrubCredentials(errObj.message)
         : undefined;
 
     return NextResponse.json(
@@ -32,7 +46,9 @@ export async function GET() {
         status: "error",
         database: "disconnected",
         tablesReady: false,
-        ...(code ? { code } : {}),
+        ...(errorCode ? { errorCode } : {}),
+        ...(reason ? { reason } : {}),
+        diagnostics: getSafeDatabaseDiagnostics(),
       },
       { status: 500 }
     );
