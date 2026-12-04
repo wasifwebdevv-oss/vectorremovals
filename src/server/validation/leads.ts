@@ -113,6 +113,10 @@ export const quoteSubmissionSchema = z.object({
   needsStorage: z.boolean().optional().default(false),
   needsPacking: z.boolean().optional().default(false),
   specialInstructions: optionalTrimmedString,
+  pickupLongCarry: z.boolean().optional().default(false),
+  dropoffLongCarry: z.boolean().optional().default(false),
+  dismantleCount: z.number().int().min(0).max(20).optional().default(0),
+  hasSpecialtyItems: z.boolean().optional().default(false),
   distanceMiles: z.number().min(0).max(5000).optional(),
   circuitBreakerReasons: z.array(z.string().max(300)).optional(),
 

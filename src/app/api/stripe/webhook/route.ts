@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
+import {
+  ensureDatabaseReady,
+  markQuoteLeadPaidInDb,
+} from "@/server/db/prisma";
 
 export async function POST(request: Request) {
   const stripeSecret = process.env.STRIPE_SECRET_KEY?.trim();
@@ -36,31 +39,22 @@ export async function POST(request: Request) {
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
-    const leadId = session.metadata?.leadId;
-    const referenceCode = session.metadata?.referenceCode;
+    const leadId = session.metadata?.leadId || undefined;
+    const referenceCode = session.metadata?.referenceCode || undefined;
     const paidGbp = session.amount_total
       ? `£${(session.amount_total / 100).toFixed(2)}`
       : "25% deposit";
 
     try {
       await ensureDatabaseReady();
-      if (leadId) {
-        await prisma.quoteLead.update({
-          where: { id: leadId },
-          data: {
-            status: "BOOKED",
-            internalNotes: `STRIPE PAID: ${paidGbp} (${session.id})`,
-          },
-        });
-      } else if (referenceCode) {
-        await prisma.quoteLead.update({
-          where: { referenceCode },
-          data: {
-            status: "BOOKED",
-            internalNotes: `STRIPE PAID: ${paidGbp} (${session.id})`,
-          },
-        });
-      }
+      await markQuoteLeadPaidInDb({
+        leadId,
+        referenceCode,
+        paymentStatus: "PAID",
+        sessionId: session.id,
+        notePrefix: "STRIPE PAID",
+        amountLabel: paidGbp,
+      });
     } catch (dbErr) {
       console.error("[api/stripe/webhook] Failed to update lead:", dbErr);
     }

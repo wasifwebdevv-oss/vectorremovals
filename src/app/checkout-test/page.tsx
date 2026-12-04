@@ -3,12 +3,12 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
-  CheckCircle2,
   CreditCard,
   Lock,
   ShieldCheck,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { TestPayButton } from "./TestPayButton";
 
 export const metadata: Metadata = {
   title: "Stripe Test Mode — Local Developer Checkout",
@@ -26,6 +26,40 @@ export default async function CheckoutTestPage({
     email?: string;
   }>;
 }) {
+  const hasRealStripeSecret = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+  const simulatorAllowed =
+    !hasRealStripeSecret &&
+    (process.env.STRIPE_TEST_MODE === "true" ||
+      process.env.NODE_ENV !== "production");
+
+  if (!simulatorAllowed) {
+    return (
+      <section className="min-h-[60vh] bg-slate-100 py-14">
+        <div className="mx-auto max-w-xl px-4">
+          <Card className="p-8 text-center space-y-4">
+            <h1 className="font-heading text-2xl font-bold text-brand-purple">
+              Simulated Checkout Disabled
+            </h1>
+            <p className="text-sm text-slate-600">
+              Live or Stripe Test Checkout keys are active, or{" "}
+              <code>STRIPE_TEST_MODE</code> is disabled. Please start your booking
+              from the quote page.
+            </p>
+            <div>
+              <Link
+                href="/quote"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-5 py-3 text-sm font-bold text-white hover:bg-brand-orange-hover"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Return to Quote Funnel</span>
+              </Link>
+            </div>
+          </Card>
+        </div>
+      </section>
+    );
+  }
+
   const params = await searchParams;
   const reference = params.ref || "VR-1000";
   const total = Number(params.total || "0");
@@ -165,15 +199,11 @@ export default async function CheckoutTestPage({
             </div>
 
             <div className="space-y-3 pt-2">
-              <Link
-                href={successHref}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-6 py-3.5 text-sm sm:text-base font-bold text-white shadow-sm hover:bg-brand-orange-hover transition-colors"
-              >
-                <CheckCircle2 className="h-5 w-5" />
-                <span>
-                  Pay £{deposit.toFixed(2)} (Simulate Stripe Success)
-                </span>
-              </Link>
+              <TestPayButton
+                referenceCode={reference}
+                deposit={deposit}
+                successHref={successHref}
+              />
 
               <Link
                 href={cancelHref}

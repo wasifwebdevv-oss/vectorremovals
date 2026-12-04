@@ -84,6 +84,16 @@ export async function POST(request: Request) {
       specialInstructions: mergedInstructions || undefined,
       estimatedMinGbp: data.isCustomQuote ? null : estimate?.minGbp,
       estimatedMaxGbp: data.isCustomQuote ? null : estimate?.maxGbp,
+      distanceMiles: data.distanceMiles ?? null,
+      pickupLongCarry: data.pickupLongCarry,
+      dropoffLongCarry: data.dropoffLongCarry,
+      dismantleCount: data.dismantleCount,
+      hasSpecialtyItems: data.hasSpecialtyItems,
+      isCustomQuote: data.isCustomQuote,
+      circuitBreakerReasons: data.circuitBreakerReasons?.length
+        ? data.circuitBreakerReasons.join("; ")
+        : null,
+      paymentStatus: data.isCustomQuote ? "CUSTOM_PENDING" : "UNPAID",
       gclid: attr.gclid,
       gbraid: attr.gbraid,
       wbraid: attr.wbraid,

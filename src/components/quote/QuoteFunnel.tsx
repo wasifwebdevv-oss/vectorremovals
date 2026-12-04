@@ -438,6 +438,10 @@ export function QuoteFunnel({
           helpers: "driver-2-helpers",
           needsPacking: fullPacking,
           needsStorage: false,
+          pickupLongCarry,
+          dropoffLongCarry,
+          dismantleCount,
+          hasSpecialtyItems,
           distanceMiles: hasValidDistance ? distanceMiles : undefined,
           circuitBreakerReasons: calculation.circuitBreakerReasons,
           largeItems: hasSpecialtyItems

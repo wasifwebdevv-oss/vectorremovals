@@ -49,6 +49,19 @@ interface QuoteLeadRecord {
   specialInstructions: string | null;
   estimatedMinGbp: number | null;
   estimatedMaxGbp: number | null;
+  distanceMiles: number | null;
+  pickupLongCarry: boolean;
+  dropoffLongCarry: boolean;
+  dismantleCount: number;
+  hasSpecialtyItems: boolean;
+  isCustomQuote: boolean;
+  circuitBreakerReasons: string | null;
+  peakMultiplier: number | null;
+  peakReason: string | null;
+  totalQuoteGbp: number | null;
+  depositDueGbp: number | null;
+  paymentStatus: string;
+  stripeSessionId: string | null;
   gclid: string | null;
   utmSource: string | null;
   utmCampaign: string | null;
@@ -98,6 +111,7 @@ export default function AdminLeadsPage() {
   const [loadingLeads, setLoadingLeads] = useState(false);
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [resettingDb, setResettingDb] = useState(false);
 
   const fetchLeads = useCallback(async () => {
     setLoadingLeads(true);
@@ -216,6 +230,30 @@ export default function AdminLeadsPage() {
     await fetchLeads();
   }
 
+  async function handleResetDatabase() {
+    const typed = window.prompt(
+      "WARNING: This permanently removes ALL quotes, callbacks, and tracking events and rebuilds the MySQL tables cleanly.\n\nType RESET to confirm:"
+    );
+    if (typed !== "RESET") return;
+
+    setResettingDb(true);
+    try {
+      const res = await fetch("/api/admin/database/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "RESET_ALL_DATA" }),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string; message?: string };
+      if (!res.ok || !data.ok) {
+        window.alert(data.error || "Database reset failed.");
+      } else {
+        await fetchLeads();
+      }
+    } finally {
+      setResettingDb(false);
+    }
+  }
+
   if (authState === "checking") {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -294,6 +332,15 @@ export default function AdminLeadsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={resettingDb}
+              onClick={() => void handleResetDatabase()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-950/40 px-3.5 py-2 text-xs font-semibold text-red-100 hover:bg-red-900/60 disabled:opacity-60"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{resettingDb ? "Rebuilding…" : "Reset & Rebuild DB"}</span>
+            </button>
             <a
               href="/api/admin/leads/export"
               className="inline-flex items-center gap-2 rounded-lg bg-brand-orange px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-brand-orange-hover"
@@ -473,6 +520,26 @@ export default function AdminLeadsPage() {
                         >
                           {lead.status}
                         </Badge>
+                        {lead.paymentStatus && (
+                          <Badge
+                            variant={
+                              lead.paymentStatus === "PAID" ||
+                              lead.paymentStatus === "SIMULATED_PAID"
+                                ? "green"
+                                : lead.paymentStatus === "CUSTOM_PENDING"
+                                ? "orange"
+                                : "slate"
+                            }
+                          >
+                            {lead.paymentStatus === "PAID"
+                              ? "25% Deposit Paid"
+                              : lead.paymentStatus === "SIMULATED_PAID"
+                              ? "Test Deposit Paid"
+                              : lead.paymentStatus === "CUSTOM_PENDING"
+                              ? "Custom Quote"
+                              : "Unpaid"}
+                          </Badge>
+                        )}
                         {lead.gclid && (
                           <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 border border-blue-200">
                             Google Ads (gclid)
@@ -529,8 +596,19 @@ export default function AdminLeadsPage() {
                           <strong>Crew:</strong> {lead.helpers}
                         </div>
                         <div>
-                          <strong>Guide Estimate:</strong>{" "}
-                          {lead.estimatedMinGbp
+                          <strong>
+                            {lead.totalQuoteGbp !== null && lead.totalQuoteGbp !== undefined
+                              ? "Fixed Quote:"
+                              : "Guide Estimate:"}
+                          </strong>{" "}
+                          {lead.totalQuoteGbp !== null && lead.totalQuoteGbp !== undefined
+                            ? `£${lead.totalQuoteGbp.toFixed(2)}${
+                                lead.depositDueGbp !== null &&
+                                lead.depositDueGbp !== undefined
+                                  ? ` (25%: £${lead.depositDueGbp.toFixed(2)})`
+                                  : ""
+                              }`
+                            : lead.estimatedMinGbp
                             ? `£${lead.estimatedMinGbp} – £${lead.estimatedMaxGbp}`
                             : "Custom"}
                         </div>
@@ -543,6 +621,29 @@ export default function AdminLeadsPage() {
                           <strong>To:</strong> {lead.toAddress} (Floor:{" "}
                           {lead.toFloor}, Lift: {lead.toLift})
                         </p>
+                        {(lead.distanceMiles !== null && lead.distanceMiles !== undefined) ||
+                        lead.peakReason ||
+                        lead.circuitBreakerReasons ? (
+                          <p>
+                            {lead.distanceMiles !== null &&
+                              lead.distanceMiles !== undefined && (
+                                <span>
+                                  <strong>Distance:</strong> {lead.distanceMiles} mi •{" "}
+                                </span>
+                              )}
+                            {lead.peakReason && (
+                              <span>
+                                <strong>Rate Rule:</strong> {lead.peakReason} •{" "}
+                              </span>
+                            )}
+                            {lead.circuitBreakerReasons && (
+                              <span className="text-amber-700">
+                                <strong>Custom Triggers:</strong>{" "}
+                                {lead.circuitBreakerReasons}
+                              </span>
+                            )}
+                          </p>
+                        ) : null}
                         {(lead.largeItems ||
                           lead.approxBoxes ||
                           lead.needsPacking ||

@@ -128,8 +128,13 @@ async function postWebhook(payload: Record<string, unknown>): Promise<void> {
 }
 
 function formatEstimate(lead: QuoteLead): string {
+  if (lead.totalQuoteGbp && lead.depositDueGbp) {
+    return `£${lead.totalQuoteGbp.toFixed(2)} Fixed (25% Deposit: £${lead.depositDueGbp.toFixed(2)})`;
+  }
   if (lead.estimatedMinGbp && lead.estimatedMaxGbp) {
-    return `£${lead.estimatedMinGbp} – £${lead.estimatedMaxGbp}`;
+    return lead.estimatedMinGbp === lead.estimatedMaxGbp
+      ? `£${lead.estimatedMinGbp}`
+      : `£${lead.estimatedMinGbp} – £${lead.estimatedMaxGbp}`;
   }
   return "Custom quote required";
 }
@@ -190,6 +195,8 @@ function buildAdminQuoteEmail(lead: QuoteLead) {
         <h2 style="font-size: 15px; color: #2B0B3F; margin: 0 0 10px;">Move &amp; Storage Scope</h2>
         <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 18px;">
           <tr><td style="padding: 4px 0; color: #64748b; width: 150px;">Move Type</td><td>${escapeHtml(lead.moveType)}</td></tr>
+          <tr><td style="padding: 4px 0; color: #64748b;">Distance</td><td>${lead.distanceMiles !== null && lead.distanceMiles !== undefined ? `${lead.distanceMiles} miles` : "Not calculated"}</td></tr>
+          <tr><td style="padding: 4px 0; color: #64748b;">Payment Status</td><td>${escapeHtml(lead.paymentStatus || "UNPAID")}</td></tr>
           <tr><td style="padding: 4px 0; color: #64748b;">Van Size</td><td>${escapeHtml(lead.vanSize)}</td></tr>
           <tr><td style="padding: 4px 0; color: #64748b;">Crew</td><td>${escapeHtml(lead.helpers)}</td></tr>
           <tr><td style="padding: 4px 0; color: #64748b;">Approx. Boxes</td><td>${lead.approxBoxes ?? "Not specified"}</td></tr>

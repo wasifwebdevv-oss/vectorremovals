@@ -5,6 +5,7 @@ import {
   createLocalQuoteLead,
   generateLocalReferenceCode,
   isLocalDevJsonStoreEnabled,
+  updateLocalQuoteLead,
 } from "@/server/db/localDevStore";
 import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { notifyNewQuoteLead } from "@/server/integrations/notifications";
@@ -54,6 +55,13 @@ const checkoutSchema = z.object({
 function getOrigin(request: Request): string {
   const envUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (envUrl) return envUrl.replace(/\/$/, "");
+  const forwardedHost = request.headers.get("x-forwarded-host")?.trim();
+  const hostHeader = forwardedHost || request.headers.get("host")?.trim();
+  const protoHeader = request.headers.get("x-forwarded-proto")?.trim();
+  if (hostHeader) {
+    const protocol = protoHeader || (hostHeader.includes("localhost") ? "http" : "https");
+    return `${protocol}://${hostHeader}`;
+  }
   const url = new URL(request.url);
   return `${url.protocol}//${url.host}`;
 }
@@ -167,6 +175,17 @@ export async function POST(request: Request) {
       specialInstructions: `Distance: ${data.distanceMiles} mi | Peak rule: ${calc.peakReason}`,
       estimatedMinGbp: Math.round(calc.totalQuote),
       estimatedMaxGbp: Math.round(calc.totalQuote),
+      distanceMiles: data.distanceMiles,
+      pickupLongCarry: data.pickupLongCarry,
+      dropoffLongCarry: data.dropoffLongCarry,
+      dismantleCount: data.dismantleCount,
+      hasSpecialtyItems: data.hasSpecialtyItems,
+      isCustomQuote: false,
+      peakMultiplier: calc.peakMultiplier,
+      peakReason: calc.peakReason,
+      totalQuoteGbp: calc.totalQuote,
+      depositDueGbp: calc.depositDueNow,
+      paymentStatus: "UNPAID",
       gclid: attr.gclid,
       gbraid: attr.gbraid,
       wbraid: attr.wbraid,
@@ -268,6 +287,21 @@ export async function POST(request: Request) {
       success_url: `${origin}/thank-you?ref=${encodeURIComponent(referenceCode)}&paid=1&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/quote?cancelled=1&ref=${encodeURIComponent(referenceCode)}`,
     });
+
+    if (leadId) {
+      try {
+        if (isLocalDevJsonStoreEnabled()) {
+          updateLocalQuoteLead(leadId, { stripeSessionId: session.id });
+        } else {
+          await prisma.quoteLead.update({
+            where: { id: leadId },
+            data: { stripeSessionId: session.id },
+          });
+        }
+      } catch (sessionSaveErr) {
+        console.warn("[api/stripe/checkout] Failed saving stripeSessionId:", sessionSaveErr);
+      }
+    }
 
     return NextResponse.json({
       ok: true,

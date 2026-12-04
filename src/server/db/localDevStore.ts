@@ -42,6 +42,19 @@ export function isLocalDevJsonStoreEnabled(): boolean {
 function hydrateQuoteLead(raw: SerializedQuoteLead): QuoteLead {
   return {
     ...raw,
+    distanceMiles: raw.distanceMiles ?? null,
+    pickupLongCarry: raw.pickupLongCarry ?? false,
+    dropoffLongCarry: raw.dropoffLongCarry ?? false,
+    dismantleCount: raw.dismantleCount ?? 0,
+    hasSpecialtyItems: raw.hasSpecialtyItems ?? false,
+    isCustomQuote: raw.isCustomQuote ?? false,
+    circuitBreakerReasons: raw.circuitBreakerReasons ?? null,
+    peakMultiplier: raw.peakMultiplier ?? null,
+    peakReason: raw.peakReason ?? null,
+    totalQuoteGbp: raw.totalQuoteGbp ?? null,
+    depositDueGbp: raw.depositDueGbp ?? null,
+    paymentStatus: raw.paymentStatus ?? "UNPAID",
+    stripeSessionId: raw.stripeSessionId ?? null,
     createdAt: new Date(raw.createdAt),
     updatedAt: new Date(raw.updatedAt),
   };
@@ -142,6 +155,19 @@ export interface CreateLocalQuoteLeadInput {
   specialInstructions?: string | null;
   estimatedMinGbp?: number | null;
   estimatedMaxGbp?: number | null;
+  distanceMiles?: number | null;
+  pickupLongCarry?: boolean;
+  dropoffLongCarry?: boolean;
+  dismantleCount?: number;
+  hasSpecialtyItems?: boolean;
+  isCustomQuote?: boolean;
+  circuitBreakerReasons?: string | null;
+  peakMultiplier?: number | null;
+  peakReason?: string | null;
+  totalQuoteGbp?: number | null;
+  depositDueGbp?: number | null;
+  paymentStatus?: string;
+  stripeSessionId?: string | null;
   gclid?: string | null;
   gbraid?: string | null;
   wbraid?: string | null;
@@ -186,6 +212,19 @@ export function createLocalQuoteLead(input: CreateLocalQuoteLeadInput): QuoteLea
     specialInstructions: input.specialInstructions ?? null,
     estimatedMinGbp: input.estimatedMinGbp ?? null,
     estimatedMaxGbp: input.estimatedMaxGbp ?? null,
+    distanceMiles: input.distanceMiles ?? null,
+    pickupLongCarry: input.pickupLongCarry ?? false,
+    dropoffLongCarry: input.dropoffLongCarry ?? false,
+    dismantleCount: input.dismantleCount ?? 0,
+    hasSpecialtyItems: input.hasSpecialtyItems ?? false,
+    isCustomQuote: input.isCustomQuote ?? false,
+    circuitBreakerReasons: input.circuitBreakerReasons ?? null,
+    peakMultiplier: input.peakMultiplier ?? null,
+    peakReason: input.peakReason ?? null,
+    totalQuoteGbp: input.totalQuoteGbp ?? null,
+    depositDueGbp: input.depositDueGbp ?? null,
+    paymentStatus: input.paymentStatus ?? "UNPAID",
+    stripeSessionId: input.stripeSessionId ?? null,
     gclid: input.gclid ?? null,
     gbraid: input.gbraid ?? null,
     wbraid: input.wbraid ?? null,
@@ -296,7 +335,12 @@ export function listLocalLeads(params: { status?: string; q?: string }) {
 
 export function updateLocalQuoteLead(
   id: string,
-  updates: { status?: string; internalNotes?: string | null }
+  updates: {
+    status?: string;
+    internalNotes?: string | null;
+    paymentStatus?: string;
+    stripeSessionId?: string | null;
+  }
 ): QuoteLead | null {
   const snapshot = readStoreSnapshot();
   const idx = snapshot.quotes.findIndex((q) => q.id === id);
@@ -309,6 +353,10 @@ export function updateLocalQuoteLead(
     ...(updates.internalNotes !== undefined
       ? { internalNotes: updates.internalNotes }
       : {}),
+    ...(updates.paymentStatus ? { paymentStatus: updates.paymentStatus } : {}),
+    ...(updates.stripeSessionId !== undefined
+      ? { stripeSessionId: updates.stripeSessionId }
+      : {}),
     updatedAt: new Date().toISOString(),
   };
 
@@ -319,7 +367,11 @@ export function updateLocalQuoteLead(
 
 export function markLocalQuoteBookedByRef(
   referenceCode: string,
-  opts?: { depositGbp?: string; sessionId?: string }
+  opts?: {
+    depositGbp?: string | number;
+    sessionId?: string;
+    paymentStatus?: "PAID" | "SIMULATED_PAID";
+  }
 ): QuoteLead | null {
   const snapshot = readStoreSnapshot();
   const idx = snapshot.quotes.findIndex((q) => q.referenceCode === referenceCode);
@@ -327,8 +379,15 @@ export function markLocalQuoteBookedByRef(
 
   const existing = snapshot.quotes[idx];
   const sessionTag = opts?.sessionId || "cs_test_local";
-  const depositTag = opts?.depositGbp ? `£${Number(opts.depositGbp).toFixed(2)}` : "25% deposit";
-  const paidNote = `STRIPE TEST PAID: ${depositTag} (${sessionTag})`;
+  const paymentStatus =
+    opts?.paymentStatus ||
+    (sessionTag === "cs_test_local" ? "SIMULATED_PAID" : "PAID");
+  const depositTag = opts?.depositGbp
+    ? `£${Number(opts.depositGbp).toFixed(2)}`
+    : "25% deposit";
+  const prefix =
+    paymentStatus === "SIMULATED_PAID" ? "STRIPE TEST PAID" : "STRIPE PAID";
+  const paidNote = `${prefix}: ${depositTag} (${sessionTag})`;
 
   const alreadyLogged = existing.internalNotes?.includes(paidNote);
   const nextNotes = alreadyLogged
@@ -340,6 +399,8 @@ export function markLocalQuoteBookedByRef(
   const updatedSerialized: SerializedQuoteLead = {
     ...existing,
     status: "BOOKED",
+    paymentStatus,
+    stripeSessionId: sessionTag,
     internalNotes: nextNotes,
     updatedAt: new Date().toISOString(),
   };
@@ -347,6 +408,18 @@ export function markLocalQuoteBookedByRef(
   snapshot.quotes[idx] = updatedSerialized;
   writeStoreSnapshot(snapshot);
   return hydrateQuoteLead(updatedSerialized);
+}
+
+export function resetLocalDevStore(): void {
+  const empty: StoreSnapshot = { quotes: [], callbacks: [] };
+  globalForLocalStore.__vectorLocalDevStore = empty;
+  try {
+    if (fs.existsSync(STORE_FILE_PATH)) {
+      fs.unlinkSync(STORE_FILE_PATH);
+    }
+  } catch (err) {
+    console.warn("[localDevStore] Failed to unlink local store file:", err);
+  }
 }
 
 export function deleteLocalQuoteLead(id: string): boolean {

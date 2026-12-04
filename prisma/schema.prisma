@@ -46,9 +46,22 @@ model QuoteLead {
   needsPacking        Boolean  @default(false)
   specialInstructions String?  @db.Text
 
-  // Guide estimate computed at submission
-  estimatedMinGbp     Int?
-  estimatedMaxGbp     Int?
+  // Guide estimate & automated 6-step funnel pricing
+  estimatedMinGbp       Int?
+  estimatedMaxGbp       Int?
+  distanceMiles         Float?
+  pickupLongCarry       Boolean  @default(false)
+  dropoffLongCarry      Boolean  @default(false)
+  dismantleCount        Int      @default(0)
+  hasSpecialtyItems     Boolean  @default(false)
+  isCustomQuote         Boolean  @default(false)
+  circuitBreakerReasons String?  @db.Text
+  peakMultiplier        Float?
+  peakReason            String?
+  totalQuoteGbp         Float?
+  depositDueGbp         Float?
+  paymentStatus         String   @default("UNPAID") // UNPAID | SIMULATED_PAID | PAID | CUSTOM_PENDING
+  stripeSessionId       String?
 
   // Google Ads & Marketing Attribution
   gclid               String?

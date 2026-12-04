@@ -102,6 +102,19 @@ const MYSQL_DDL_STATEMENTS = [
     \`specialInstructions\` TEXT NULL,
     \`estimatedMinGbp\` INTEGER NULL,
     \`estimatedMaxGbp\` INTEGER NULL,
+    \`distanceMiles\` DOUBLE NULL,
+    \`pickupLongCarry\` BOOLEAN NOT NULL DEFAULT false,
+    \`dropoffLongCarry\` BOOLEAN NOT NULL DEFAULT false,
+    \`dismantleCount\` INTEGER NOT NULL DEFAULT 0,
+    \`hasSpecialtyItems\` BOOLEAN NOT NULL DEFAULT false,
+    \`isCustomQuote\` BOOLEAN NOT NULL DEFAULT false,
+    \`circuitBreakerReasons\` TEXT NULL,
+    \`peakMultiplier\` DOUBLE NULL,
+    \`peakReason\` VARCHAR(191) NULL,
+    \`totalQuoteGbp\` DOUBLE NULL,
+    \`depositDueGbp\` DOUBLE NULL,
+    \`paymentStatus\` VARCHAR(191) NOT NULL DEFAULT 'UNPAID',
+    \`stripeSessionId\` VARCHAR(191) NULL,
     \`gclid\` VARCHAR(191) NULL,
     \`gbraid\` VARCHAR(191) NULL,
     \`wbraid\` VARCHAR(191) NULL,
@@ -149,6 +162,43 @@ const MYSQL_DDL_STATEMENTS = [
   ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
 ];
 
+const QUOTE_LEAD_COLUMN_MIGRATIONS: Array<{
+  name: string;
+  definition: string;
+}> = [
+  { name: "distanceMiles", definition: "DOUBLE NULL" },
+  { name: "pickupLongCarry", definition: "BOOLEAN NOT NULL DEFAULT false" },
+  { name: "dropoffLongCarry", definition: "BOOLEAN NOT NULL DEFAULT false" },
+  { name: "dismantleCount", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { name: "hasSpecialtyItems", definition: "BOOLEAN NOT NULL DEFAULT false" },
+  { name: "isCustomQuote", definition: "BOOLEAN NOT NULL DEFAULT false" },
+  { name: "circuitBreakerReasons", definition: "TEXT NULL" },
+  { name: "peakMultiplier", definition: "DOUBLE NULL" },
+  { name: "peakReason", definition: "VARCHAR(191) NULL" },
+  { name: "totalQuoteGbp", definition: "DOUBLE NULL" },
+  { name: "depositDueGbp", definition: "DOUBLE NULL" },
+  {
+    name: "paymentStatus",
+    definition: "VARCHAR(191) NOT NULL DEFAULT 'UNPAID'",
+  },
+  { name: "stripeSessionId", definition: "VARCHAR(191) NULL" },
+];
+
+async function ensureQuoteLeadColumns(): Promise<void> {
+  const rows = await prisma.$queryRawUnsafe<Array<{ COLUMN_NAME: string }>>(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'QuoteLead'`
+  );
+  const existing = new Set(rows.map((r) => r.COLUMN_NAME));
+
+  for (const col of QUOTE_LEAD_COLUMN_MIGRATIONS) {
+    if (!existing.has(col.name)) {
+      await prisma.$executeRawUnsafe(
+        `ALTER TABLE \`QuoteLead\` ADD COLUMN \`${col.name}\` ${col.definition}`
+      );
+    }
+  }
+}
+
 export async function ensureDatabaseReady(): Promise<void> {
   if (!process.env.DATABASE_URL) {
     return;
@@ -159,6 +209,7 @@ export async function ensureDatabaseReady(): Promise<void> {
       for (const stmt of MYSQL_DDL_STATEMENTS) {
         await prisma.$executeRawUnsafe(stmt);
       }
+      await ensureQuoteLeadColumns();
     })().catch((err) => {
       globalForPrisma.dbReadyPromise = undefined;
       throw err;
@@ -166,4 +217,59 @@ export async function ensureDatabaseReady(): Promise<void> {
   }
 
   return globalForPrisma.dbReadyPromise;
+}
+
+export async function resetDatabaseTables(): Promise<void> {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is not configured.");
+  }
+
+  globalForPrisma.dbReadyPromise = undefined;
+
+  for (const table of ["QuoteLead", "CallbackLead", "MarketingEvent"]) {
+    await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS \`${table}\``);
+  }
+
+  await ensureDatabaseReady();
+}
+
+export async function markQuoteLeadPaidInDb(params: {
+  leadId?: string;
+  referenceCode?: string;
+  paymentStatus: "PAID" | "SIMULATED_PAID";
+  sessionId: string;
+  notePrefix: string;
+  amountLabel: string;
+}): Promise<void> {
+  const where = params.leadId
+    ? { id: params.leadId }
+    : params.referenceCode
+    ? { referenceCode: params.referenceCode }
+    : null;
+
+  if (!where) return;
+
+  const existing = await prisma.quoteLead.findUnique({
+    where,
+    select: { id: true, internalNotes: true },
+  });
+
+  if (!existing) return;
+
+  const paidNote = `${params.notePrefix}: ${params.amountLabel} (${params.sessionId})`;
+  const nextNotes = existing.internalNotes?.includes(paidNote)
+    ? existing.internalNotes
+    : existing.internalNotes
+    ? `${existing.internalNotes} | ${paidNote}`
+    : paidNote;
+
+  await prisma.quoteLead.update({
+    where: { id: existing.id },
+    data: {
+      status: "BOOKED",
+      paymentStatus: params.paymentStatus,
+      stripeSessionId: params.sessionId,
+      internalNotes: nextNotes,
+    },
+  });
 }

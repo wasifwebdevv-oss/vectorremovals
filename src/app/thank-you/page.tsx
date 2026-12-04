@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Stripe from "stripe";
 import {
   ArrowRight,
   Camera,
@@ -14,6 +15,10 @@ import {
   isLocalDevJsonStoreEnabled,
   markLocalQuoteBookedByRef,
 } from "@/server/db/localDevStore";
+import {
+  ensureDatabaseReady,
+  markQuoteLeadPaidInDb,
+} from "@/server/db/prisma";
 
 export const metadata: Metadata = {
   title: "Quote & Booking Confirmation",
@@ -45,15 +50,60 @@ export default async function ThankYouPage({
   const minGbp = params.min;
   const maxGbp = params.max;
 
+  const sessionId = params.session_id?.trim();
+  const stripeSecret = process.env.STRIPE_SECRET_KEY?.trim();
+
   if (
+    isPaid &&
+    sessionId &&
+    sessionId !== "cs_test_local" &&
+    sessionId.startsWith("cs_") &&
+    stripeSecret
+  ) {
+    try {
+      const stripe = new Stripe(stripeSecret);
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      if (session.payment_status === "paid") {
+        const refToMark = session.metadata?.referenceCode || params.ref;
+        const paidLabel = session.amount_total
+          ? `£${(session.amount_total / 100).toFixed(2)}`
+          : depositGbp
+          ? `£${Number(depositGbp).toFixed(2)}`
+          : "25% deposit";
+
+        if (isLocalDevJsonStoreEnabled() && refToMark) {
+          markLocalQuoteBookedByRef(refToMark, {
+            depositGbp: session.amount_total
+              ? session.amount_total / 100
+              : depositGbp,
+            sessionId: session.id,
+            paymentStatus: "PAID",
+          });
+        } else if (refToMark || session.metadata?.leadId) {
+          await ensureDatabaseReady();
+          await markQuoteLeadPaidInDb({
+            leadId: session.metadata?.leadId || undefined,
+            referenceCode: refToMark || undefined,
+            paymentStatus: "PAID",
+            sessionId: session.id,
+            notePrefix: "STRIPE PAID",
+            amountLabel: paidLabel,
+          });
+        }
+      }
+    } catch (verifyErr) {
+      console.warn("[thank-you] Stripe session verification note:", verifyErr);
+    }
+  } else if (
     isLocalDevJsonStoreEnabled() &&
     isPaid &&
-    params.session_id === "cs_test_local" &&
+    sessionId === "cs_test_local" &&
     params.ref
   ) {
     markLocalQuoteBookedByRef(params.ref, {
       depositGbp,
-      sessionId: params.session_id,
+      sessionId,
+      paymentStatus: "SIMULATED_PAID",
     });
   }
 
