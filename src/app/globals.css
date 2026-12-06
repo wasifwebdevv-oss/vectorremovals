@@ -4,6 +4,8 @@
 
 @layer base {
   :root {
+    --font-inter: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-plus-jakarta: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
     --brand-purple: #2B0B3F;
     --brand-purple-dark: #1D062C;
     --brand-orange: #FF6328;

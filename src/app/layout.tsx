@@ -1,24 +1,12 @@
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 import { BRAND } from "@/config/brand";
 import { buildMovingCompanyJsonLd } from "@/lib/seo";
 import { AttributionProvider } from "@/components/marketing/AttributionProvider";
 import { CookieBanner } from "@/components/marketing/CookieBanner";
 import { SiteShell } from "@/components/layout/SiteShell";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-plus-jakarta",
-  weight: ["500", "600", "700", "800"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.siteUrl),
@@ -54,7 +42,7 @@ export default function RootLayout({
   const jsonLd = buildMovingCompanyJsonLd();
 
   return (
-    <html lang="en-GB" className={`${inter.variable} ${plusJakarta.variable}`}>
+    <html lang="en-GB">
       <body className="min-h-screen flex flex-col font-sans">
         <script
           type="application/ld+json"
