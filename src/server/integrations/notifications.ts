@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import type { CallbackLead, QuoteLead } from "@prisma/client";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
+import { stripWrappingQuotes } from "@/server/config/runtimeFlags";
 
 function escapeHtml(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -13,13 +14,13 @@ function escapeHtml(value: unknown): string {
 }
 
 function getSmtpConfig() {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS;
+  const host = stripWrappingQuotes(process.env.SMTP_HOST);
+  const user = stripWrappingQuotes(process.env.SMTP_USER);
+  const pass = stripWrappingQuotes(process.env.SMTP_PASS);
 
   if (!host || !user || !pass) return null;
 
-  const port = Number(process.env.SMTP_PORT || "465");
+  const port = Number(stripWrappingQuotes(process.env.SMTP_PORT) || "465");
   return {
     host,
     port: Number.isFinite(port) ? port : 465,
@@ -27,13 +28,14 @@ function getSmtpConfig() {
     user,
     pass,
     from:
-      process.env.SMTP_FROM?.trim() || `${BRAND.name} Quotes <${user}>`,
+      stripWrappingQuotes(process.env.SMTP_FROM) || `${BRAND.name} Quotes <${user}>`,
   };
 }
 
 function getNotifyRecipients(): string[] {
   const raw =
-    process.env.LEAD_NOTIFY_EMAIL?.trim() || process.env.SMTP_USER?.trim() || "";
+    stripWrappingQuotes(process.env.LEAD_NOTIFY_EMAIL) ||
+    stripWrappingQuotes(process.env.SMTP_USER);
   return raw
     .split(",")
     .map((e) => e.trim())
@@ -85,8 +87,13 @@ async function sendResendEmail(options: {
   html: string;
   replyTo?: string;
 }): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
   if (!apiKey) return false;
+
+  const fromAddr =
+    stripWrappingQuotes(process.env.RESEND_FROM) ||
+    stripWrappingQuotes(process.env.SMTP_FROM) ||
+    `${BRAND.name} Quotes <onboarding@resend.dev>`;
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -96,7 +103,7 @@ async function sendResendEmail(options: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: `${BRAND.name} Quotes <onboarding@resend.dev>`,
+        from: fromAddr,
         to: Array.isArray(options.to) ? options.to : [options.to],
         reply_to: options.replyTo,
         subject: options.subject,
@@ -112,7 +119,7 @@ async function sendResendEmail(options: {
 }
 
 async function postWebhook(payload: Record<string, unknown>): Promise<void> {
-  const url = process.env.LEAD_WEBHOOK_URL?.trim();
+  const url = stripWrappingQuotes(process.env.LEAD_WEBHOOK_URL);
   if (!url) return;
 
   try {
@@ -129,7 +136,8 @@ async function postWebhook(payload: Record<string, unknown>): Promise<void> {
 
 function formatEstimate(lead: QuoteLead): string {
   if (lead.totalQuoteGbp && lead.depositDueGbp) {
-    return `£${lead.totalQuoteGbp.toFixed(2)} Fixed (25% Deposit: £${lead.depositDueGbp.toFixed(2)})`;
+    const pct = Math.round((lead.depositRate ?? 0.18) * 100);
+    return `£${lead.totalQuoteGbp.toFixed(2)} Fixed (${pct}% Deposit: £${lead.depositDueGbp.toFixed(2)})`;
   }
   if (lead.estimatedMinGbp && lead.estimatedMaxGbp) {
     return lead.estimatedMinGbp === lead.estimatedMaxGbp
@@ -283,7 +291,8 @@ function buildCustomerQuoteEmail(lead: QuoteLead) {
 export async function notifyNewQuoteLead(lead: QuoteLead): Promise<void> {
   const tasks: Promise<unknown>[] = [];
 
-  if (process.env.LEAD_WEBHOOK_URL) {
+  const webhookUrl = stripWrappingQuotes(process.env.LEAD_WEBHOOK_URL);
+  if (webhookUrl) {
     tasks.push(
       postWebhook({
         event: "quote_lead.created",
@@ -294,6 +303,7 @@ export async function notifyNewQuoteLead(lead: QuoteLead): Promise<void> {
 
   const notifyRecipients = getNotifyRecipients();
   const smtp = getSmtpConfig();
+  const resendKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
   const adminEmail = buildAdminQuoteEmail(lead);
 
   if (smtp && notifyRecipients.length > 0) {
@@ -319,7 +329,7 @@ export async function notifyNewQuoteLead(lead: QuoteLead): Promise<void> {
         })
       );
     }
-  } else if (process.env.RESEND_API_KEY && notifyRecipients.length > 0) {
+  } else if (resendKey && notifyRecipients.length > 0) {
     tasks.push(
       sendResendEmail({
         to: notifyRecipients,
@@ -328,6 +338,18 @@ export async function notifyNewQuoteLead(lead: QuoteLead): Promise<void> {
         html: adminEmail.html,
       })
     );
+
+    if (process.env.SEND_CUSTOMER_CONFIRMATION !== "false") {
+      const customerEmail = buildCustomerQuoteEmail(lead);
+      tasks.push(
+        sendResendEmail({
+          to: lead.email,
+          replyTo: notifyRecipients[0],
+          subject: customerEmail.subject,
+          html: customerEmail.html,
+        })
+      );
+    }
   }
 
   await Promise.allSettled(tasks);
@@ -336,7 +358,7 @@ export async function notifyNewQuoteLead(lead: QuoteLead): Promise<void> {
 export async function notifyNewContactLead(lead: CallbackLead): Promise<void> {
   const tasks: Promise<unknown>[] = [];
 
-  if (process.env.LEAD_WEBHOOK_URL) {
+  if (stripWrappingQuotes(process.env.LEAD_WEBHOOK_URL)) {
     tasks.push(
       postWebhook({
         event: "callback_lead.created",
@@ -347,6 +369,7 @@ export async function notifyNewContactLead(lead: CallbackLead): Promise<void> {
 
   const notifyRecipients = getNotifyRecipients();
   const smtp = getSmtpConfig();
+  const resendKey = stripWrappingQuotes(process.env.RESEND_API_KEY);
   const subject = `New Contact / Callback: ${lead.name} (${lead.topic})`;
   const html = `
     <div style="font-family: Arial, sans-serif; color: #0f172a; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
@@ -381,7 +404,7 @@ export async function notifyNewContactLead(lead: CallbackLead): Promise<void> {
         text,
       })
     );
-  } else if (process.env.RESEND_API_KEY && notifyRecipients.length > 0) {
+  } else if (resendKey && notifyRecipients.length > 0) {
     tasks.push(
       sendResendEmail({
         to: notifyRecipients,

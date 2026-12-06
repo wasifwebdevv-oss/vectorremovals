@@ -7,12 +7,22 @@ import {
 import { ensureDatabaseReady, prisma } from "@/server/db/prisma";
 import { notifyNewQuoteLead } from "@/server/integrations/notifications";
 import { calculateBallparkEstimate } from "@/server/services/estimator";
+import { resolveRegionalPricing } from "@/lib/quoteCalculator";
 import { generateReferenceCode } from "@/server/services/reference";
 import { quoteSubmissionSchema } from "@/server/validation/leads";
 
 export async function POST(request: Request) {
+  let body: unknown;
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Invalid JSON payload." },
+      { status: 400 }
+    );
+  }
+
+  try {
     const parsed = quoteSubmissionSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -45,12 +55,15 @@ export async function POST(request: Request) {
     });
 
     const attr = data.attribution ?? {};
+    const region = resolveRegionalPricing(data.fromPostcode);
     const customSummary = [
       data.isCustomQuote ? "Custom Quote (Circuit Breaker)" : null,
       data.distanceMiles !== undefined ? `Distance: ${data.distanceMiles} mi` : null,
       data.circuitBreakerReasons?.length
         ? `Triggers: ${data.circuitBreakerReasons.join("; ")}`
         : null,
+      data.hasOverloadSpaces ? "Includes loft/garage/shed contents" : null,
+      data.needsClearanceCrossSell ? "[CLEARANCE CROSS-SELL REQUESTED]" : null,
     ]
       .filter(Boolean)
       .join(" | ");
@@ -75,10 +88,16 @@ export async function POST(request: Request) {
       toFloor: data.toFloor,
       toLift: data.toLift,
       moveType: data.moveType,
+      pickupPropertyType: data.pickupPropertyType ?? null,
+      dropoffPropertyType: data.dropoffPropertyType ?? null,
       vanSize: data.vanSize,
+      vehicleLabel: data.vehicleLabel ?? null,
       helpers: data.helpers,
       largeItems: data.largeItems,
       approxBoxes: data.approxBoxes,
+      inventoryItemCount: data.inventoryItemCount ?? 0,
+      inventoryVolumeM3: data.inventoryVolumeM3 ?? null,
+      inventoryJson: data.inventoryJson ?? null,
       needsStorage: data.needsStorage,
       needsPacking: data.needsPacking,
       specialInstructions: mergedInstructions || undefined,
@@ -89,10 +108,14 @@ export async function POST(request: Request) {
       dropoffLongCarry: data.dropoffLongCarry,
       dismantleCount: data.dismantleCount,
       hasSpecialtyItems: data.hasSpecialtyItems,
+      hasOverloadSpaces: data.hasOverloadSpaces,
       isCustomQuote: data.isCustomQuote,
       circuitBreakerReasons: data.circuitBreakerReasons?.length
         ? data.circuitBreakerReasons.join("; ")
         : null,
+      packageTier: data.packageTier ?? "standard",
+      regionalMultiplier: region.multiplier,
+      needsClearanceCrossSell: data.needsClearanceCrossSell ?? false,
       paymentStatus: data.isCustomQuote ? "CUSTOM_PENDING" : "UNPAID",
       gclid: attr.gclid,
       gbraid: attr.gbraid,

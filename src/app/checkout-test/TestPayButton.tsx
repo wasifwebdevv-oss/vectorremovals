@@ -50,8 +50,8 @@ export function TestPayButton({
       )}
       <span>
         {busy
-          ? "Confirming Test Booking…"
-          : `Pay £${deposit.toFixed(2)} (Simulate Stripe Success)`}
+          ? "Pre-Authorising Test Booking…"
+          : `Pre-Authorise £${deposit.toFixed(2)} (Simulate Stripe Hold)`}
       </span>
     </button>
   );

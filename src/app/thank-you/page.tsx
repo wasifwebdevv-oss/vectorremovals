@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import { Card } from "@/components/ui/Card";
+import { getNormalizedStripeSecret } from "@/server/config/runtimeFlags";
 import {
   isLocalDevJsonStoreEnabled,
   markLocalQuoteBookedByRef,
@@ -19,6 +20,7 @@ import {
   ensureDatabaseReady,
   markQuoteLeadPaidInDb,
 } from "@/server/db/prisma";
+import { sendBookingPaymentReceiptEmail } from "@/server/services/marketingEmail";
 
 export const metadata: Metadata = {
   title: "Quote & Booking Confirmation",
@@ -33,25 +35,30 @@ export default async function ThankYouPage({
     min?: string;
     max?: string;
     paid?: string;
+    preauth?: string;
     stripe?: string;
     custom?: string;
     total?: string;
     deposit?: string;
+    depositPct?: string;
     session_id?: string;
   }>;
 }) {
   const params = await searchParams;
   const reference = params.ref || "VR-1000";
   const isPaid = params.paid === "1";
+  const isPreAuth = params.preauth === "1";
   const isStripePending = params.stripe === "pending";
   const isCustom = params.custom === "1";
   const totalGbp = params.total;
   const depositGbp = params.deposit;
+  const depositPct = params.depositPct || "20";
   const minGbp = params.min;
   const maxGbp = params.max;
 
   const sessionId = params.session_id?.trim();
-  const stripeSecret = process.env.STRIPE_SECRET_KEY?.trim();
+  const stripeSecret = getNormalizedStripeSecret();
+  let resolvedPaymentType: "deposit" | "balance" = "deposit";
 
   if (
     isPaid &&
@@ -62,33 +69,62 @@ export default async function ThankYouPage({
   ) {
     try {
       const stripe = new Stripe(stripeSecret);
-      const session = await stripe.checkout.sessions.retrieve(sessionId);
-      if (session.payment_status === "paid") {
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ["payment_intent"],
+      });
+      const paymentIntent =
+        typeof session.payment_intent === "object" && session.payment_intent
+          ? session.payment_intent
+          : null;
+      const isRequiresCapture = paymentIntent?.status === "requires_capture";
+      const isAuthorizedOrPaid =
+        session.payment_status === "paid" || isRequiresCapture;
+
+      if (isAuthorizedOrPaid) {
         const refToMark = session.metadata?.referenceCode || params.ref;
+        const isBalance = session.metadata?.paymentType === "balance";
+        if (isBalance) resolvedPaymentType = "balance";
         const paidLabel = session.amount_total
           ? `£${(session.amount_total / 100).toFixed(2)}`
           : depositGbp
           ? `£${Number(depositGbp).toFixed(2)}`
-          : "25% deposit";
+          : "deposit";
+        const resolvedStatus = isBalance
+          ? "BALANCE_PAID"
+          : isRequiresCapture
+          ? "PRE_AUTHORIZED"
+          : "PAID";
 
-        if (isLocalDevJsonStoreEnabled() && refToMark) {
-          markLocalQuoteBookedByRef(refToMark, {
+        let updatedLead = null;
+        if (isLocalDevJsonStoreEnabled() && (refToMark || session.metadata?.leadId)) {
+          updatedLead = markLocalQuoteBookedByRef(refToMark || "", {
+            leadId: session.metadata?.leadId || undefined,
             depositGbp: session.amount_total
               ? session.amount_total / 100
               : depositGbp,
             sessionId: session.id,
-            paymentStatus: "PAID",
+            paymentStatus: resolvedStatus,
           });
         } else if (refToMark || session.metadata?.leadId) {
           await ensureDatabaseReady();
-          await markQuoteLeadPaidInDb({
+          updatedLead = await markQuoteLeadPaidInDb({
             leadId: session.metadata?.leadId || undefined,
             referenceCode: refToMark || undefined,
-            paymentStatus: "PAID",
+            paymentStatus: resolvedStatus,
             sessionId: session.id,
-            notePrefix: "STRIPE PAID",
+            notePrefix: isBalance
+              ? "STRIPE BALANCE PAID"
+              : isRequiresCapture
+              ? "STRIPE PRE-AUTH HOLD"
+              : "STRIPE PAID",
             amountLabel: paidLabel,
           });
+        }
+
+        if (updatedLead) {
+          await sendBookingPaymentReceiptEmail(updatedLead, resolvedStatus).catch(
+            () => {}
+          );
         }
       }
     } catch (verifyErr) {
@@ -110,7 +146,11 @@ export default async function ThankYouPage({
   const whatsappText = `Hi Vectoremovals, here are photos/details for my quote reference ${reference}.`;
 
   const headline = isPaid
-    ? "Booking Confirmed — 25% Deposit Received"
+    ? resolvedPaymentType === "balance"
+      ? "Move-Day Balance Paid in Full"
+      : isPreAuth
+      ? `Slot Reserved — ${depositPct}% Deposit Pre-Authorised`
+      : `Booking Confirmed — ${depositPct}% Deposit Received`
     : isCustom
     ? "Custom Quote Request Received"
     : isStripePending
@@ -118,7 +158,11 @@ export default async function ThankYouPage({
     : "Thank You — Your Quote Request Is Confirmed";
 
   const subtitle = isPaid
-    ? "Your moving crew and Luton van are reserved. We have emailed your booking receipt and schedule summary."
+    ? resolvedPaymentType === "balance"
+      ? "Thank you — your remaining balance is cleared and your move is marked Paid in Full. A receipt has been emailed to you."
+      : isPreAuth
+      ? "Your card hold is placed with £0 fee while our dispatcher confirms your crew within 30 minutes. Once dispatched, your remaining balance is paid directly to the crew on move day."
+      : "Your moving crew and vehicle are reserved. We have emailed your booking receipt and schedule summary."
     : isCustom
     ? "Because your move includes bespoke requirements, our senior coordinator is reviewing your captured details and will reply within 2 hours (7am – 9pm)."
     : "Our UK move coordinator has received your details and will confirm everything within 2 hours (7am – 9pm).";
@@ -151,7 +195,11 @@ export default async function ThankYouPage({
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-brand-orange">
-                  {isPaid ? "25% Deposit Paid" : "25% Deposit Amount"}
+                  {isPaid
+                    ? isPreAuth
+                      ? `${depositPct}% Deposit Hold Placed`
+                      : `${depositPct}% Deposit Paid`
+                    : `${depositPct}% Deposit Amount`}
                 </p>
                 <p className="mt-0.5 font-heading text-2xl font-extrabold text-emerald-700">
                   £{Number(depositGbp).toFixed(2)}

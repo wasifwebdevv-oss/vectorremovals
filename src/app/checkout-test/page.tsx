@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { isStripeSimulatorEnabledServer } from "@/server/config/runtimeFlags";
 import { TestPayButton } from "./TestPayButton";
 
 export const metadata: Metadata = {
@@ -22,15 +23,13 @@ export default async function CheckoutTestPage({
     ref?: string;
     total?: string;
     deposit?: string;
+    depositPct?: string;
+    preauth?: string;
     desc?: string;
     email?: string;
   }>;
 }) {
-  const hasRealStripeSecret = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
-  const simulatorAllowed =
-    !hasRealStripeSecret &&
-    (process.env.STRIPE_TEST_MODE === "true" ||
-      process.env.NODE_ENV !== "production");
+  const simulatorAllowed = isStripeSimulatorEnabledServer();
 
   if (!simulatorAllowed) {
     return (
@@ -64,13 +63,18 @@ export default async function CheckoutTestPage({
   const reference = params.ref || "VR-1000";
   const total = Number(params.total || "0");
   const deposit = Number(params.deposit || "0");
-  const desc = params.desc || "25% Move Booking Deposit";
+  const depositPct = Number(params.depositPct || "20");
+  const balancePct = Math.max(0, 100 - depositPct);
+  const isPreAuth = params.preauth !== "0";
+  const desc = params.desc || `${depositPct}% Move Deposit Pre-Authorisation`;
   const email = params.email || "customer@example.co.uk";
 
   const successHref = `/thank-you?ref=${encodeURIComponent(
     reference
-  )}&paid=1&total=${encodeURIComponent(String(total))}&deposit=${encodeURIComponent(
-    String(deposit)
+  )}&paid=1${isPreAuth ? "&preauth=1" : ""}&total=${encodeURIComponent(
+    String(total)
+  )}&deposit=${encodeURIComponent(String(deposit))}&depositPct=${encodeURIComponent(
+    String(depositPct)
   )}&session_id=cs_test_local`;
 
   const cancelHref = `/quote?cancelled=1&ref=${encodeURIComponent(reference)}`;
@@ -100,7 +104,7 @@ export default async function CheckoutTestPage({
                 Vectoremovals Checkout
               </p>
               <h1 className="mt-2 font-heading text-2xl font-extrabold">
-                25% Booking Deposit
+                {depositPct}% Deposit Pre-Authorisation Hold
               </h1>
               <p className="mt-1 text-xs text-slate-300">
                 Reference: <strong className="text-white">{reference}</strong>
@@ -109,21 +113,24 @@ export default async function CheckoutTestPage({
               <div className="mt-6 border-t border-white/15 pt-5 space-y-3 text-sm">
                 <p className="text-slate-200 leading-relaxed">{desc}</p>
                 <div className="flex justify-between text-slate-300">
-                  <span>Total Fixed Quote</span>
+                  <span>Total Fixed Quote (Inc. VAT)</span>
                   <span className="font-semibold text-white">
                     £{total.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-300">
-                  <span>Balance on Move Day (75%)</span>
+                  <span>Balance to Crew on Move Day ({balancePct}%)</span>
                   <span>£{Math.max(0, total - deposit).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between border-t border-white/15 pt-3 text-lg font-extrabold">
-                  <span>Due Now (25%)</span>
+                  <span>Pre-Authorise Today ({depositPct}%)</span>
                   <span className="text-brand-orange">
                     £{deposit.toFixed(2)}
                   </span>
                 </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Card hold only (no immediate charge). Released with £0 fee if we cannot confirm your crew within 30 minutes.
+                </p>
               </div>
             </div>
 

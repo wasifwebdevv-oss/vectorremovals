@@ -3,115 +3,148 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Download,
+  ArrowRight,
+  BarChart3,
+  Calendar,
   ExternalLink,
+  List,
   Loader2,
   Lock,
   LogOut,
+  Mail,
   MessageCircle,
   Phone,
+  Plus,
   RefreshCw,
-  Search,
-  Trash2,
+  Send,
+  Settings,
 } from "lucide-react";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Badge, Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input, Select } from "@/components/ui/FormControls";
+import { Input } from "@/components/ui/FormControls";
+import { PipelineView } from "@/components/admin/PipelineView";
+import { DispatchSchedule } from "@/components/admin/DispatchSchedule";
+import { LeadDetailDialog } from "@/components/admin/LeadDetailDialog";
+import { ManualLeadDialog } from "@/components/admin/ManualLeadDialog";
+import { SettingsPanel } from "@/components/admin/SettingsPanel";
+import {
+  CampaignsStudio,
+  TemplatesStudio,
+} from "@/components/admin/MarketingStudio";
+import { AnalyticsAndPromos } from "@/components/admin/AnalyticsAndPromos";
+import {
+  DEFAULT_MOVE_CHECKLIST_LABELS,
+  type AdminStats,
+  type CallbackLeadRecord,
+  type EmailLogRecord,
+  type EmailTemplateRecord,
+  type QuoteLeadRecord,
+} from "@/components/admin/types";
 
-interface QuoteLeadRecord {
-  id: string;
-  referenceCode: string;
-  createdAt: string;
-  status: string;
-  internalNotes: string | null;
-  fullName: string;
-  phone: string;
-  email: string;
-  moveDate: string;
-  preferredTime: string;
-  fromAddress: string;
-  fromPostcode: string;
-  fromFloor: string;
-  fromLift: string;
-  toAddress: string;
-  toPostcode: string;
-  toFloor: string;
-  toLift: string;
-  moveType: string;
-  vanSize: string;
-  helpers: string;
-  largeItems: string | null;
-  approxBoxes: number | null;
-  needsStorage: boolean;
-  needsPacking: boolean;
-  specialInstructions: string | null;
-  estimatedMinGbp: number | null;
-  estimatedMaxGbp: number | null;
-  distanceMiles: number | null;
-  pickupLongCarry: boolean;
-  dropoffLongCarry: boolean;
-  dismantleCount: number;
-  hasSpecialtyItems: boolean;
-  isCustomQuote: boolean;
-  circuitBreakerReasons: string | null;
-  peakMultiplier: number | null;
-  peakReason: string | null;
-  totalQuoteGbp: number | null;
-  depositDueGbp: number | null;
-  paymentStatus: string;
-  stripeSessionId: string | null;
-  gclid: string | null;
-  utmSource: string | null;
-  utmCampaign: string | null;
-  landingPage: string | null;
-}
+type AdminSection =
+  | "pipeline"
+  | "schedule"
+  | "callbacks"
+  | "campaigns"
+  | "templates"
+  | "analytics"
+  | "settings";
 
-interface CallbackLeadRecord {
-  id: string;
-  createdAt: string;
-  status: string;
-  name: string;
-  phone: string;
-  email: string | null;
-  topic: string;
-  message: string | null;
-  gclid: string | null;
-  utmCampaign: string | null;
-}
-
-interface AdminStats {
-  totalQuotes: number;
-  newQuotes: number;
-  bookedQuotes: number;
-  googleAdsLeads: number;
-  totalCallbacks: number;
-}
-
-const STATUS_OPTIONS = ["NEW", "CONTACTED", "QUOTED", "BOOKED", "LOST"] as const;
+const SECTION_META: Record<
+  AdminSection,
+  { title: string; subtitle: string }
+> = {
+  pipeline: {
+    title: "Quotes & Bookings",
+    subtitle: "View enquiries, edit quotes, check customer replies & confirm bookings",
+  },
+  schedule: {
+    title: "Move Calendar",
+    subtitle: "Upcoming move dates, assigned drivers & printable job sheets",
+  },
+  callbacks: {
+    title: "Callback Requests",
+    subtitle: "Website contact messages ready to turn into tracked quotes",
+  },
+  campaigns: {
+    title: "Bulk Emails",
+    subtitle: "Send seasonal offers or follow-up emails to groups of customers",
+  },
+  templates: {
+    title: "Saved Messages",
+    subtitle: "Reusable quote, booking reminder & review request emails",
+  },
+  analytics: {
+    title: "Sales & Discounts",
+    subtitle: "Booking figures, advert performance & customer discount codes",
+  },
+  settings: {
+    title: "Office Settings",
+    subtitle: "Email test & reply sync, default checklist, spreadsheets & system health",
+  },
+};
 
 export default function AdminLeadsPage() {
-  const [authState, setAuthState] = useState<"checking" | "logged_out" | "logged_in">(
-    "checking"
-  );
+  const [authState, setAuthState] = useState<
+    "checking" | "logged_out" | "logged_in"
+  >("checking");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
   const [quotes, setQuotes] = useState<QuoteLeadRecord[]>([]);
   const [callbacks, setCallbacks] = useState<CallbackLeadRecord[]>([]);
+  const [emailLogs, setEmailLogs] = useState<EmailLogRecord[]>([]);
+  const [templates, setTemplates] = useState<EmailTemplateRecord[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
-  const [storageMode, setStorageMode] = useState<"mysql" | "local-dev-json" | null>(
-    null
+  const [storageMode, setStorageMode] = useState<
+    "mysql" | "local-dev-json" | null
+  >(null);
+  const [defaultChecklist, setDefaultChecklist] = useState<string[]>(
+    DEFAULT_MOVE_CHECKLIST_LABELS
   );
+
+  const [activeSection, setActiveSection] = useState<AdminSection>("pipeline");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"quotes" | "callbacks">("quotes");
+
   const [loadingLeads, setLoadingLeads] = useState(false);
-  const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [convertingCbId, setConvertingCbId] = useState<string | null>(null);
   const [resettingDb, setResettingDb] = useState(false);
+
+  const [activeLeadId, setActiveLeadId] = useState<string | null>(null);
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [syncingReplies, setSyncingReplies] = useState(false);
+  const [replySyncMsg, setReplySyncMsg] = useState("");
+
+  const fetchTemplates = useCallback(async () => {
+    const res = await fetch("/api/admin/marketing/templates", {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        ok: boolean;
+        templates: EmailTemplateRecord[];
+      };
+      if (data.ok) setTemplates(data.templates || []);
+    }
+  }, []);
+
+  const fetchSettings = useCallback(async () => {
+    const res = await fetch("/api/admin/settings", { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        ok: boolean;
+        defaultChecklist?: string[];
+      };
+      if (data.ok && data.defaultChecklist?.length) {
+        setDefaultChecklist(data.defaultChecklist);
+      }
+    }
+  }, []);
 
   const fetchLeads = useCallback(async () => {
     setLoadingLeads(true);
@@ -132,12 +165,14 @@ export default function AdminLeadsPage() {
         ok: boolean;
         quotes: QuoteLeadRecord[];
         callbacks: CallbackLeadRecord[];
+        emailLogs?: EmailLogRecord[];
         stats: AdminStats;
         storageMode?: "mysql" | "local-dev-json";
       };
       if (data.ok) {
         setQuotes(data.quotes);
         setCallbacks(data.callbacks);
+        setEmailLogs(data.emailLogs || []);
         setStats(data.stats);
         setStorageMode(data.storageMode ?? null);
         setAuthState("logged_in");
@@ -154,11 +189,7 @@ export default function AdminLeadsPage() {
         const res = await fetch("/api/admin/session", { cache: "no-store" });
         const data = (await res.json()) as { authenticated?: boolean };
         if (!active) return;
-        if (data.authenticated) {
-          setAuthState("logged_in");
-        } else {
-          setAuthState("logged_out");
-        }
+        setAuthState(data.authenticated ? "logged_in" : "logged_out");
       } catch {
         if (active) setAuthState("logged_out");
       }
@@ -172,8 +203,10 @@ export default function AdminLeadsPage() {
   useEffect(() => {
     if (authState === "logged_in") {
       void fetchLeads();
+      void fetchTemplates();
+      void fetchSettings();
     }
-  }, [authState, fetchLeads]);
+  }, [authState, fetchLeads, fetchTemplates, fetchSettings]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -205,16 +238,13 @@ export default function AdminLeadsPage() {
     setQuotes([]);
   }
 
-  async function handleUpdateLead(
-    id: string,
-    updates: { status?: string; internalNotes?: string }
-  ) {
+  async function handleQuickStatusChange(id: string, status: string) {
     setSavingId(id);
     try {
       const res = await fetch(`/api/admin/leads/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
+        body: JSON.stringify({ status }),
       });
       if (res.ok) {
         await fetchLeads();
@@ -225,14 +255,35 @@ export default function AdminLeadsPage() {
   }
 
   async function handleDeleteLead(id: string, referenceCode: string) {
-    if (!window.confirm(`Delete quote ${referenceCode}?`)) return;
+    if (!window.confirm(`Permanently delete quote ${referenceCode}?`)) return;
     await fetch(`/api/admin/leads/${id}`, { method: "DELETE" });
+    if (activeLeadId === id) setActiveLeadId(null);
     await fetchLeads();
+  }
+
+  async function handleConvertCallback(callbackId: string) {
+    setConvertingCbId(callbackId);
+    try {
+      const res = await fetch(`/api/admin/callbacks/${callbackId}/convert`, {
+        method: "POST",
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        lead?: QuoteLeadRecord;
+      };
+      if (res.ok && json.ok && json.lead) {
+        await fetchLeads();
+        setActiveSection("pipeline");
+        setActiveLeadId(json.lead.id);
+      }
+    } finally {
+      setConvertingCbId(null);
+    }
   }
 
   async function handleResetDatabase() {
     const typed = window.prompt(
-      "WARNING: This permanently removes ALL quotes, callbacks, and tracking events and rebuilds the MySQL tables cleanly.\n\nType RESET to confirm:"
+      "WARNING: This permanently deletes ALL quotes, callbacks, email logs, templates, promo codes, and settings and rebuilds all database tables cleanly.\n\nType RESET to confirm:"
     );
     if (typed !== "RESET") return;
 
@@ -243,16 +294,58 @@ export default function AdminLeadsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirm: "RESET_ALL_DATA" }),
       });
-      const data = (await res.json()) as { ok: boolean; error?: string; message?: string };
+      const data = (await res.json()) as { ok: boolean; error?: string };
       if (!res.ok || !data.ok) {
         window.alert(data.error || "Database reset failed.");
       } else {
+        setActiveLeadId(null);
         await fetchLeads();
+        await fetchTemplates();
+        await fetchSettings();
       }
     } finally {
       setResettingDb(false);
     }
   }
+
+  async function handleCheckNewReplies() {
+    setSyncingReplies(true);
+    setReplySyncMsg("");
+    try {
+      const res = await fetch("/api/admin/email/sync-replies", {
+        method: "POST",
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        syncedCount?: number;
+      };
+      setReplySyncMsg(
+        json.message ||
+          json.error ||
+          "Could not check the inbox right now."
+      );
+      if (json.syncedCount && json.syncedCount > 0) {
+        await fetchLeads();
+      }
+    } catch {
+      setReplySyncMsg("Could not reach the server to check email replies.");
+    } finally {
+      setSyncingReplies(false);
+    }
+  }
+
+  const activeLead = quotes.find((q) => q.id === activeLeadId) || null;
+  const unreadRepliesCount = quotes.filter((q) => q.hasUnreadReply).length;
+  const openCallbacksCount = callbacks.filter(
+    (c) => c.status !== "CONVERTED"
+  ).length;
+  const upcomingBookedCount = quotes.filter(
+    (q) =>
+      (q.status === "BOOKED" || q.status === "COMPLETED") &&
+      /^\d{4}-\d{2}-\d{2}$/.test(q.moveDate)
+  ).length;
 
   if (authState === "checking") {
     return (
@@ -264,7 +357,7 @@ export default function AdminLeadsPage() {
 
   if (authState === "logged_out") {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
+      <div className="flex min-h-screen items-center justify-center px-4 bg-slate-50">
         <Card className="w-full max-w-md p-8">
           <div className="flex flex-col items-center text-center">
             <BrandLogo variant="light" size="lg" />
@@ -272,11 +365,11 @@ export default function AdminLeadsPage() {
               <Lock className="h-5 w-5 text-brand-orange" />
             </div>
             <h1 className="mt-3 font-heading text-2xl font-bold text-brand-purple">
-              Staff Leads Inbox
+              Staff Operations &amp; CRM
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Sign in to view quote requests, Google Ads attribution, and export
-              CSV reports.
+              Sign in to manage customer quotes, move calendar, emails, and
+              payments.
             </p>
           </div>
 
@@ -297,7 +390,7 @@ export default function AdminLeadsPage() {
               <p className="text-sm font-medium text-red-600">{loginError}</p>
             )}
             <Button type="submit" disabled={loggingIn} className="w-full">
-              {loggingIn ? "Signing in…" : "Open Leads Inbox"}
+              {loggingIn ? "Signing in…" : "Sign In to Operations Hub"}
             </Button>
           </form>
 
@@ -314,43 +407,101 @@ export default function AdminLeadsPage() {
     );
   }
 
+  const navItems: Array<{
+    id: AdminSection;
+    label: string;
+    icon: typeof List;
+    badge?: number;
+  }> = [
+    {
+      id: "pipeline",
+      label: "Quotes & Bookings",
+      icon: List,
+      badge: quotes.length,
+    },
+    {
+      id: "schedule",
+      label: "Move Calendar",
+      icon: Calendar,
+      badge: upcomingBookedCount,
+    },
+    {
+      id: "callbacks",
+      label: "Callback Requests",
+      icon: Phone,
+      badge: openCallbacksCount,
+    },
+    { id: "campaigns", label: "Bulk Emails", icon: Send },
+    { id: "templates", label: "Saved Messages", icon: Mail },
+    { id: "analytics", label: "Sales & Discounts", icon: BarChart3 },
+    { id: "settings", label: "Office Settings", icon: Settings },
+  ];
+
+  const meta = SECTION_META[activeSection];
+
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
-      {/* Top Bar */}
-      <header className="border-b border-slate-200 bg-brand-purple text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
+      {/* Left Sidebar Navigation */}
+      <aside className="bg-brand-purple text-white lg:w-64 shrink-0 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10">
+        <div className="p-4 space-y-5">
+          <div className="space-y-2 px-1">
             <BrandLogo variant="dark" />
-            <div>
-              <h1 className="font-heading text-lg font-bold">
-                Leads & Google Ads Attribution Inbox
-              </h1>
-              <p className="text-xs text-slate-300">
-                Manage UK move quotes, track campaign leads & export CSV
-              </p>
-            </div>
+            {storageMode === "local-dev-json" && (
+              <div>
+                <span className="inline-block rounded bg-amber-400/20 border border-amber-300/30 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                  Local Test Mode
+                </span>
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={resettingDb}
-              onClick={() => void handleResetDatabase()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-950/40 px-3.5 py-2 text-xs font-semibold text-red-100 hover:bg-red-900/60 disabled:opacity-60"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>{resettingDb ? "Rebuilding…" : "Reset & Rebuild DB"}</span>
-            </button>
-            <a
-              href="/api/admin/leads/export"
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-orange px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-brand-orange-hover"
-            >
-              <Download className="h-4 w-4" />
-              <span>Export CSV for Marketer</span>
-            </a>
+          <nav aria-label="Admin Navigation" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveSection(item.id)}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-brand-orange text-white shadow-xs"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5 truncate">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        active
+                          ? "bg-white/25 text-white"
+                          : "bg-white/10 text-slate-200"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="hidden lg:block p-4 border-t border-white/10 space-y-2 text-xs text-slate-300">
+          {stats && (
+            <div className="flex justify-between">
+              <span>Booked Moves</span>
+              <strong className="text-white">{stats.bookedQuotes}</strong>
+            </div>
+          )}
+          <div className="flex items-center justify-between pt-1">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10"
+              className="inline-flex items-center gap-1 hover:text-white"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Live Site</span>
@@ -358,435 +509,233 @@ export default function AdminLeadsPage() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+              className="inline-flex items-center gap-1 hover:text-brand-orange"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Log Out</span>
             </button>
           </div>
         </div>
-      </header>
+      </aside>
 
-      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 space-y-6">
-        {storageMode === "local-dev-json" && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-medium text-amber-900 flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Local Dev JSON Store active (<code>.local-dev-store.json</code>) —
-              no local MySQL required. Production continues using MySQL.
-            </span>
-            <span className="rounded bg-amber-200/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-900">
-              LOCAL DEV STORE
-            </span>
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Slim Header */}
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-heading text-lg sm:text-xl font-bold text-brand-purple">
+              {meta.title}
+            </h1>
+            <p className="text-xs text-slate-500">{meta.subtitle}</p>
           </div>
-        )}
 
-        {/* Stats Row */}
-        {stats && (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            <Card className="p-4">
-              <p className="text-xs font-semibold uppercase text-slate-500">
-                Total Quotes
-              </p>
-              <p className="mt-1 font-heading text-2xl font-extrabold text-brand-purple">
-                {stats.totalQuotes}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-semibold uppercase text-slate-500">
-                New / Uncontacted
-              </p>
-              <p className="mt-1 font-heading text-2xl font-extrabold text-brand-orange">
-                {stats.newQuotes}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-semibold uppercase text-slate-500">
-                Booked Moves
-              </p>
-              <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-600">
-                {stats.bookedQuotes}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-semibold uppercase text-slate-500">
-                Google Ads (gclid)
-              </p>
-              <p className="mt-1 font-heading text-2xl font-extrabold text-blue-600">
-                {stats.googleAdsLeads}
-              </p>
-            </Card>
-            <Card className="p-4 col-span-2 lg:col-span-1">
-              <p className="text-xs font-semibold uppercase text-slate-500">
-                Contact / Callbacks
-              </p>
-              <p className="mt-1 font-heading text-2xl font-extrabold text-slate-800">
-                {stats.totalCallbacks}
-              </p>
-            </Card>
-          </div>
-        )}
-
-        {/* Controls */}
-        <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={syncingReplies}
+              onClick={() => void handleCheckNewReplies()}
+            >
+              {syncingReplies ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Mail className="h-3.5 w-3.5 text-brand-purple" />
+              )}
+              <span>
+                Check New Replies
+                {unreadRepliesCount > 0 ? ` (${unreadRepliesCount})` : ""}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setManualModalOpen(true)}
+            >
+              <Plus className="h-4 w-4" />
+              <span>New Phone Quote</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void fetchLeads();
+                void fetchTemplates();
+                void fetchSettings();
+              }}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loadingLeads ? "animate-spin" : ""}`}
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
             <button
               type="button"
-              onClick={() => setActiveTab("quotes")}
-              className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-                activeTab === "quotes"
-                  ? "bg-brand-purple text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
+              onClick={handleLogout}
+              aria-label="Log Out"
+              className="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
             >
-              Quote Requests ({quotes.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("callbacks")}
-              className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-                activeTab === "callbacks"
-                  ? "bg-brand-purple text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-            >
-              Callbacks & Messages ({callbacks.length})
+              <LogOut className="h-3.5 w-3.5" />
             </button>
           </div>
+        </header>
 
-          {activeTab === "quotes" && (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
-                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search name, ref, postcode…"
-                  className="pl-9 w-56"
-                />
-              </div>
-              <Select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-40"
-              >
-                <option value="ALL">All Statuses</option>
-                {STATUS_OPTIONS.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </Select>
-              <Button
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+          {replySyncMsg && (
+            <div className="rounded-xl border border-brand-purple/20 bg-white px-4 py-3 text-xs font-medium text-slate-800 shadow-xs flex items-center justify-between gap-3">
+              <span>{replySyncMsg}</span>
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void fetchLeads()}
+                onClick={() => setReplySyncMsg("")}
+                className="font-bold text-slate-500 hover:text-slate-900"
               >
-                <RefreshCw
-                  className={`h-4 w-4 ${loadingLeads ? "animate-spin" : ""}`}
-                />
-                <span>Refresh</span>
-              </Button>
+                Dismiss
+              </button>
             </div>
           )}
-        </Card>
 
-        {/* Quotes Tab */}
-        {activeTab === "quotes" && (
-          <div className="space-y-4">
-            {quotes.length === 0 ? (
-              <Card className="p-12 text-center text-sm text-slate-500">
-                No quote leads found yet. Submit a test quote on{" "}
-                <Link href="/quote" className="font-semibold text-brand-orange underline">
-                  /quote
-                </Link>{" "}
-                to see it appear here.
-              </Card>
-            ) : (
-              quotes.map((lead) => (
-                <Card key={lead.id} className="p-5 sm:p-6">
-                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                    <div className="space-y-2">
+          {activeSection === "pipeline" && (
+            <PipelineView
+              quotes={quotes}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              statusFilter={statusFilter}
+              onStatusFilterChange={setStatusFilter}
+              savingId={savingId}
+              onQuickStatusChange={handleQuickStatusChange}
+              onOpenLead={(id) => setActiveLeadId(id)}
+            />
+          )}
+
+          {activeSection === "schedule" && (
+            <DispatchSchedule
+              quotes={quotes}
+              defaultChecklistLabels={defaultChecklist}
+              onOpenLead={(id) => setActiveLeadId(id)}
+            />
+          )}
+
+          {activeSection === "callbacks" && (
+            <div className="space-y-3">
+              {callbacks.length === 0 ? (
+                <Card className="p-12 text-center text-sm text-slate-500">
+                  No callback or contact messages yet.
+                </Card>
+              ) : (
+                callbacks.map((cb) => (
+                  <Card
+                    key={cb.id}
+                    className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="purple">{lead.referenceCode}</Badge>
-                        <Badge
-                          variant={
-                            lead.status === "BOOKED"
-                              ? "green"
-                              : lead.status === "NEW"
-                              ? "orange"
-                              : "slate"
-                          }
-                        >
-                          {lead.status}
-                        </Badge>
-                        {lead.paymentStatus && (
-                          <Badge
-                            variant={
-                              lead.paymentStatus === "PAID" ||
-                              lead.paymentStatus === "SIMULATED_PAID"
-                                ? "green"
-                                : lead.paymentStatus === "CUSTOM_PENDING"
-                                ? "orange"
-                                : "slate"
-                            }
-                          >
-                            {lead.paymentStatus === "PAID"
-                              ? "25% Deposit Paid"
-                              : lead.paymentStatus === "SIMULATED_PAID"
-                              ? "Test Deposit Paid"
-                              : lead.paymentStatus === "CUSTOM_PENDING"
-                              ? "Custom Quote"
-                              : "Unpaid"}
-                          </Badge>
-                        )}
-                        {lead.gclid && (
-                          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 border border-blue-200">
-                            Google Ads (gclid)
-                          </span>
-                        )}
-                        {lead.utmCampaign && (
-                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                            Campaign: {lead.utmCampaign}
-                          </span>
+                        <Badge variant="orange">{cb.topic}</Badge>
+                        {cb.status === "CONVERTED" && (
+                          <Badge variant="green">Added to Quotes</Badge>
                         )}
                         <span className="text-xs text-slate-400">
-                          {new Date(lead.createdAt).toLocaleString("en-GB")}
+                          {new Date(cb.createdAt).toLocaleString("en-GB")}
                         </span>
                       </div>
-
-                      <h2 className="font-heading text-xl font-bold text-slate-900">
-                        {lead.fullName} —{" "}
-                        <span className="text-brand-purple">
-                          {lead.fromPostcode} → {lead.toPostcode}
-                        </span>
-                      </h2>
-
-                      <div className="flex flex-wrap items-center gap-3 text-sm">
-                        <a
-                          href={`tel:${lead.phone}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-purple px-3 py-1.5 text-xs font-semibold text-white"
-                        >
-                          <Phone className="h-3.5 w-3.5 text-brand-orange" />
-                          <span>{lead.phone}</span>
-                        </a>
-                        <a
-                          href={getWhatsAppUrl(
-                            `Hi ${lead.fullName}, following up on your Vectoremovals quote ${lead.referenceCode}.`
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-whatsapp px-3 py-1.5 text-xs font-semibold text-white"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>WhatsApp</span>
-                        </a>
-                        <span className="text-slate-600">{lead.email}</span>
-                      </div>
-
-                      <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs text-slate-600">
-                        <div>
-                          <strong>Date:</strong> {lead.moveDate} (
-                          {lead.preferredTime})
-                        </div>
-                        <div>
-                          <strong>Move:</strong> {lead.moveType} • {lead.vanSize}
-                        </div>
-                        <div>
-                          <strong>Crew:</strong> {lead.helpers}
-                        </div>
-                        <div>
-                          <strong>
-                            {lead.totalQuoteGbp !== null && lead.totalQuoteGbp !== undefined
-                              ? "Fixed Quote:"
-                              : "Guide Estimate:"}
-                          </strong>{" "}
-                          {lead.totalQuoteGbp !== null && lead.totalQuoteGbp !== undefined
-                            ? `£${lead.totalQuoteGbp.toFixed(2)}${
-                                lead.depositDueGbp !== null &&
-                                lead.depositDueGbp !== undefined
-                                  ? ` (25%: £${lead.depositDueGbp.toFixed(2)})`
-                                  : ""
-                              }`
-                            : lead.estimatedMinGbp
-                            ? `£${lead.estimatedMinGbp} – £${lead.estimatedMaxGbp}`
-                            : "Custom"}
-                        </div>
-                      </div>
-
-                      <div className="text-xs text-slate-600 space-y-1 pt-1">
-                        <p>
-                          <strong>From:</strong> {lead.fromAddress} (Floor:{" "}
-                          {lead.fromFloor}, Lift: {lead.fromLift}) |{" "}
-                          <strong>To:</strong> {lead.toAddress} (Floor:{" "}
-                          {lead.toFloor}, Lift: {lead.toLift})
-                        </p>
-                        {(lead.distanceMiles !== null && lead.distanceMiles !== undefined) ||
-                        lead.peakReason ||
-                        lead.circuitBreakerReasons ? (
-                          <p>
-                            {lead.distanceMiles !== null &&
-                              lead.distanceMiles !== undefined && (
-                                <span>
-                                  <strong>Distance:</strong> {lead.distanceMiles} mi •{" "}
-                                </span>
-                              )}
-                            {lead.peakReason && (
-                              <span>
-                                <strong>Rate Rule:</strong> {lead.peakReason} •{" "}
-                              </span>
-                            )}
-                            {lead.circuitBreakerReasons && (
-                              <span className="text-amber-700">
-                                <strong>Custom Triggers:</strong>{" "}
-                                {lead.circuitBreakerReasons}
-                              </span>
-                            )}
-                          </p>
-                        ) : null}
-                        {(lead.largeItems ||
-                          lead.approxBoxes ||
-                          lead.needsPacking ||
-                          lead.needsStorage ||
-                          lead.specialInstructions) && (
-                          <p>
-                            {lead.largeItems && (
-                              <span>
-                                <strong>Items:</strong> {lead.largeItems} •{" "}
-                              </span>
-                            )}
-                            {lead.approxBoxes ? (
-                              <span>
-                                <strong>Boxes:</strong> ~{lead.approxBoxes} •{" "}
-                              </span>
-                            ) : null}
-                            {lead.needsPacking && <span>Packing Requested • </span>}
-                            {lead.needsStorage && <span>Storage Requested • </span>}
-                            {lead.specialInstructions && (
-                              <span>
-                                <strong>Notes:</strong> {lead.specialInstructions}
-                              </span>
-                            )}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Status & Notes Actions */}
-                    <div className="w-full lg:w-64 shrink-0 space-y-2.5 border-t lg:border-t-0 lg:border-l border-slate-100 pt-4 lg:pt-0 lg:pl-4">
-                      <div>
-                        <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
-                          Update Status
-                        </label>
-                        <Select
-                          value={lead.status}
-                          disabled={savingId === lead.id}
-                          onChange={(e) =>
-                            void handleUpdateLead(lead.id, {
-                              status: e.target.value,
-                            })
-                          }
-                        >
-                          {STATUS_OPTIONS.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
-                          Internal Note
-                        </label>
-                        <div className="flex gap-1.5">
-                          <Input
-                            value={
-                              notesDraft[lead.id] ?? lead.internalNotes ?? ""
-                            }
-                            onChange={(e) =>
-                              setNotesDraft((prev) => ({
-                                ...prev,
-                                [lead.id]: e.target.value,
-                              }))
-                            }
-                            placeholder="Quoted £…"
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            disabled={savingId === lead.id}
-                            onClick={() =>
-                              void handleUpdateLead(lead.id, {
-                                internalNotes:
-                                  notesDraft[lead.id] ??
-                                  lead.internalNotes ??
-                                  "",
-                              })
-                            }
-                          >
-                            Save
-                          </Button>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDeleteLead(lead.id, lead.referenceCode)
-                        }
-                        className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Delete Lead</span>
-                      </button>
-                    </div>
-                  </div>
-                </Card>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Callbacks Tab */}
-        {activeTab === "callbacks" && (
-          <div className="space-y-4">
-            {callbacks.length === 0 ? (
-              <Card className="p-12 text-center text-sm text-slate-500">
-                No callback or contact messages yet.
-              </Card>
-            ) : (
-              callbacks.map((cb) => (
-                <Card key={cb.id} className="p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="orange">{cb.topic}</Badge>
-                      {cb.gclid && (
-                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
-                          Google Ads
-                        </span>
+                      <h3 className="font-heading text-base font-bold text-slate-900">
+                        {cb.name} — {cb.phone}
+                      </h3>
+                      {cb.email && (
+                        <p className="text-xs text-slate-500">{cb.email}</p>
+                      )}
+                      {cb.message && (
+                        <p className="text-xs text-slate-700 pt-1">{cb.message}</p>
                       )}
                     </div>
-                    <span className="text-xs text-slate-400">
-                      {new Date(cb.createdAt).toLocaleString("en-GB")}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 font-heading text-lg font-bold text-slate-900">
-                    {cb.name} — {cb.phone}
-                  </h3>
-                  {cb.email && (
-                    <p className="text-xs text-slate-500">{cb.email}</p>
-                  )}
-                  {cb.message && (
-                    <p className="mt-2 text-sm text-slate-700">{cb.message}</p>
-                  )}
-                </Card>
-              ))
-            )}
-          </div>
-        )}
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <a
+                        href={`tel:${cb.phone}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-brand-purple px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        <Phone className="h-3.5 w-3.5 text-brand-orange" />
+                        <span>Call</span>
+                      </a>
+                      <a
+                        href={getWhatsAppUrl(
+                          `Hi ${cb.name}, thanks for contacting ${BRAND.name} about ${cb.topic}.`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-whatsapp px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>WhatsApp</span>
+                      </a>
+                      {cb.status !== "CONVERTED" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={convertingCbId === cb.id}
+                          onClick={() => void handleConvertCallback(cb.id)}
+                        >
+                          {convertingCbId === cb.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          )}
+                          <span>Create Quote From Request</span>
+                        </Button>
+                      )}
+                    </div>
+                  </Card>
+                ))
+              )}
+            </div>
+          )}
+
+          {activeSection === "campaigns" && (
+            <CampaignsStudio templates={templates} />
+          )}
+
+          {activeSection === "templates" && (
+            <TemplatesStudio
+              templates={templates}
+              onRefreshTemplates={fetchTemplates}
+            />
+          )}
+
+          {activeSection === "analytics" && <AnalyticsAndPromos />}
+
+          {activeSection === "settings" && (
+            <SettingsPanel
+              defaultChecklist={defaultChecklist}
+              onSavedChecklist={setDefaultChecklist}
+              onResetDatabase={handleResetDatabase}
+              resettingDb={resettingDb}
+              onRepliesSynced={fetchLeads}
+            />
+          )}
+        </main>
       </div>
+
+      {/* Lead CRM & Dispatch Modal */}
+      <LeadDetailDialog
+        lead={activeLead}
+        templates={templates}
+        emailLogs={emailLogs}
+        defaultChecklistLabels={defaultChecklist}
+        onClose={() => setActiveLeadId(null)}
+        onLeadUpdated={fetchLeads}
+        onDeleteLead={handleDeleteLead}
+      />
+
+      {/* Manual Phone/WhatsApp Lead Modal */}
+      <ManualLeadDialog
+        open={manualModalOpen}
+        onClose={() => setManualModalOpen(false)}
+        onCreated={async (createdId) => {
+          await fetchLeads();
+          setActiveSection("pipeline");
+          setActiveLeadId(createdId);
+        }}
+      />
     </div>
   );
 }

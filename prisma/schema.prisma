@@ -14,7 +14,7 @@ model QuoteLead {
   referenceCode       String   @unique
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
-  status              String   @default("NEW") // NEW | CONTACTED | QUOTED | BOOKED | LOST
+  status              String   @default("NEW") // NEW | CONTACTED | QUOTED | BOOKED | COMPLETED | LOST
   internalNotes       String?  @db.Text
 
   // Customer contact
@@ -36,17 +36,23 @@ model QuoteLead {
   toFloor             String
   toLift              String
 
-  // Move scope
+  // Move scope & Room-based Inventory
   moveType            String
+  pickupPropertyType  String?
+  dropoffPropertyType String?
   vanSize             String
+  vehicleLabel        String?
   helpers             String
   largeItems          String?  @db.Text
   approxBoxes         Int?
+  inventoryItemCount  Int      @default(0)
+  inventoryVolumeM3   Float?
+  inventoryJson       String?  @db.Text
   needsStorage        Boolean  @default(false)
   needsPacking        Boolean  @default(false)
   specialInstructions String?  @db.Text
 
-  // Guide estimate & automated 6-step funnel pricing
+  // Guide estimate & automated volume-anchored pricing
   estimatedMinGbp       Int?
   estimatedMaxGbp       Int?
   distanceMiles         Float?
@@ -56,12 +62,36 @@ model QuoteLead {
   hasSpecialtyItems     Boolean  @default(false)
   isCustomQuote         Boolean  @default(false)
   circuitBreakerReasons String?  @db.Text
+  packageTier           String   @default("standard") // standard | plus | premium
+  congestionFeeGbp      Float    @default(0)
+  midweekSavingsGbp     Float    @default(0)
+  regionalMultiplier    Float    @default(1.0)
+  depositRate           Float    @default(0.2)
+  needsClearanceCrossSell Boolean @default(false)
   peakMultiplier        Float?
   peakReason            String?
   totalQuoteGbp         Float?
   depositDueGbp         Float?
-  paymentStatus         String   @default("UNPAID") // UNPAID | SIMULATED_PAID | PAID | CUSTOM_PENDING
+  balanceDueGbp         Float?
+  paymentStatus         String   @default("UNPAID") // UNPAID | PRE_AUTHORIZED | SIMULATED_PAID | PAID | BALANCE_PAID | CUSTOM_PENDING
+  paymentMethod         String?  // STRIPE | BACS | CASH | CARD_ON_DAY
+  balancePaidAt         DateTime?
   stripeSessionId       String?
+
+  // Operations, Dispatch & Move-Day Checklist
+  assignedDriver        String?
+  assignedVan           String?
+  checklistJson         String?  @db.Text
+  lostReason            String?
+  hasOverloadSpaces     Boolean  @default(false)
+
+  // CRM & Email Marketing Lifecycle
+  marketingOptIn      Boolean   @default(true)
+  unsubscribedAt      DateTime?
+  lastEmailedAt       DateTime?
+  hasUnreadReply      Boolean   @default(false)
+  lastRepliedAt       DateTime?
+  followUpDate        String?
 
   // Google Ads & Marketing Attribution
   gclid               String?
@@ -105,4 +135,52 @@ model MarketingEvent {
   gclid        String?
   utmCampaign  String?
   metadataJson String?  @db.Text
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  category  String   @default("LIFECYCLE") // LIFECYCLE | SALES | PROMO | REVIEW
+  subject   String
+  bodyText  String   @db.Text
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EmailLog {
+  id             String   @id @default(cuid())
+  createdAt      DateTime @default(now())
+  leadId         String?
+  referenceCode  String?
+  toEmail        String
+  toName         String?
+  templateSlug   String?
+  subject        String
+  bodyPreview    String   @db.Text
+  direction      String   @default("OUTBOUND") // OUTBOUND | INBOUND | NOTE
+  status         String   @default("SENT") // SENT | RECEIVED | LOGGED_DEV | FAILED | SKIPPED_UNSUBSCRIBED
+  campaignName   String?
+  paymentLinkUrl String?  @db.Text
+  errorMessage   String?  @db.Text
+}
+
+model PromoCode {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  discountType  String   @default("PERCENT") // PERCENT | FIXED
+  discountValue Float
+  minOrderGbp   Float    @default(0)
+  maxUses       Int?
+  timesUsed     Int      @default(0)
+  expiresAt     String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+model AdminSetting {
+  key       String   @id
+  valueJson String   @db.Text
+  updatedAt DateTime @updatedAt
 }

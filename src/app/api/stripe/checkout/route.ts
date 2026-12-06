@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { z } from "zod";
 import {
+  getNormalizedStripeSecret,
+  isStripeSimulatorEnabledServer,
+} from "@/server/config/runtimeFlags";
+import {
   createLocalQuoteLead,
   generateLocalReferenceCode,
   isLocalDevJsonStoreEnabled,
@@ -35,15 +39,24 @@ const checkoutSchema = z.object({
   toPostcode: z.string().trim().min(2).max(15),
   distanceMiles: z.number().min(0).max(1500),
   propertySize: z.enum(["studio-1bed", "2bed", "3bed", "4bed-plus", "commercial"]),
+  pickupPropertyType: z.string().trim().max(80).optional(),
+  dropoffPropertyType: z.string().trim().max(80).optional(),
   pickupAccess: z.enum(["ground-or-lift", "stairs-1-2", "stairs-3-plus"]),
   pickupLongCarry: z.boolean(),
   dropoffAccess: z.enum(["ground-or-lift", "stairs-1-2", "stairs-3-plus"]),
   dropoffLongCarry: z.boolean(),
   fullPacking: z.boolean(),
-  dismantleCount: z.number().int().min(0).max(10),
+  packageTier: z.enum(["standard", "plus", "premium"]).optional(),
+  dismantleCount: z.number().int().min(0).max(15),
   hasSpecialtyItems: z.boolean(),
+  hasOverloadSpaces: z.boolean().optional().default(false),
+  needsClearanceCrossSell: z.boolean().optional().default(false),
   moveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please choose a valid moving date"),
   preferredTime: z.string().trim().min(1).max(60),
+  inventoryItemCount: z.number().int().min(0).max(500).optional(),
+  inventoryVolumeM3: z.number().min(0).max(500).optional(),
+  inventorySummary: z.string().trim().max(4000).optional(),
+  inventoryJson: z.string().max(15000).optional(),
   termsAccepted: z.literal(true, {
     errorMap: () => ({
       message: "Please confirm your property size and access details are accurate.",
@@ -67,8 +80,17 @@ function getOrigin(request: Request): string {
 }
 
 export async function POST(request: Request) {
+  let body: unknown;
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Invalid JSON payload." },
+      { status: 400 }
+    );
+  }
+
+  try {
     const parsed = checkoutSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -107,6 +129,8 @@ export async function POST(request: Request) {
     }
 
     // Recompute all pricing strictly on the server
+    const resolvedPackageTier =
+      data.packageTier ?? (data.fullPacking ? "premium" : "standard");
     const calc = calculateFunnelQuote({
       fromPostcode,
       toPostcode,
@@ -116,9 +140,16 @@ export async function POST(request: Request) {
       pickupLongCarry: data.pickupLongCarry,
       dropoffAccess: data.dropoffAccess as AccessLevelId,
       dropoffLongCarry: data.dropoffLongCarry,
-      fullPacking: data.fullPacking,
+      fullPacking: resolvedPackageTier === "premium",
+      packageTier: resolvedPackageTier,
+      totalVolumeM3:
+        data.inventoryVolumeM3 && data.inventoryVolumeM3 > 0
+          ? data.inventoryVolumeM3
+          : undefined,
       dismantleCount: data.dismantleCount,
       hasSpecialtyItems: data.hasSpecialtyItems,
+      hasOverloadSpaces: data.hasOverloadSpaces,
+      needsClearanceCrossSell: data.needsClearanceCrossSell,
       moveDate: data.moveDate,
     });
 
@@ -143,14 +174,7 @@ export async function POST(request: Request) {
 
     const quoteLeadData = {
       status: "QUOTED",
-      internalNotes: [
-        `Automated 6-Step Funnel Quote`,
-        `Total: ${formatGbp(calc.totalQuote)} | 25% Deposit: ${formatGbp(calc.depositDueNow)}`,
-        `Base (${propertyLabel}): ${formatGbp(calc.baseRate)}, Distance (${data.distanceMiles} mi): ${formatGbp(calc.distanceFee)}`,
-        `Access: Pickup ${formatGbp(calc.pickupAccessFee)} / Drop-off ${formatGbp(calc.dropoffAccessFee)}`,
-        `Extras: Packing ${formatGbp(calc.packingFee)}, Dismantling (${data.dismantleCount}): ${formatGbp(calc.dismantleFee)}`,
-        `Multiplier: ${calc.peakReason} (${calc.peakAdjustment >= 0 ? "+" : ""}${formatGbp(calc.peakAdjustment)})`,
-      ].join(" | "),
+      internalNotes: null as string | null,
       fullName: data.fullName,
       phone: data.phone,
       email: data.email,
@@ -165,14 +189,35 @@ export async function POST(request: Request) {
       toFloor: data.dropoffAccess,
       toLift: data.dropoffLongCarry ? "long-carry" : "standard",
       moveType: data.propertySize,
-      vanSize: "luton-van",
-      helpers: "driver-1-helper",
-      largeItems: data.dismantleCount
-        ? `${data.dismantleCount} item(s) to dismantle/reassemble`
-        : undefined,
-      needsPacking: data.fullPacking,
+      pickupPropertyType: data.pickupPropertyType ?? propertyLabel,
+      dropoffPropertyType: data.dropoffPropertyType ?? propertyLabel,
+      vanSize: calc.vanSizeSlug,
+      vehicleLabel: calc.vehicleLabel,
+      helpers: calc.helpersSlug,
+      largeItems:
+        data.inventorySummary ||
+        (data.dismantleCount
+          ? `${data.dismantleCount} item(s) to dismantle/reassemble`
+          : undefined),
+      inventoryItemCount: data.inventoryItemCount ?? 0,
+      inventoryVolumeM3: calc.effectiveVolumeM3,
+      inventoryJson: data.inventoryJson ?? null,
+      needsPacking: data.fullPacking || resolvedPackageTier === "premium",
       needsStorage: false,
-      specialInstructions: `Distance: ${data.distanceMiles} mi | Peak rule: ${calc.peakReason}`,
+      specialInstructions: [
+        `Distance: ${data.distanceMiles} mi | Peak rule: ${calc.peakReason}`,
+        data.inventoryItemCount !== undefined
+          ? `Inventory: ${data.inventoryItemCount} items (~${data.inventoryVolumeM3 ?? calc.effectiveVolumeM3} m³)`
+          : null,
+        data.dismantleCount
+          ? `Dismantling: ${data.dismantleCount} item(s)`
+          : null,
+        data.needsClearanceCrossSell
+          ? "Cross-Sell: Customer also interested in pre-move furniture clearance quote"
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" | "),
       estimatedMinGbp: Math.round(calc.totalQuote),
       estimatedMaxGbp: Math.round(calc.totalQuote),
       distanceMiles: data.distanceMiles,
@@ -180,11 +225,19 @@ export async function POST(request: Request) {
       dropoffLongCarry: data.dropoffLongCarry,
       dismantleCount: data.dismantleCount,
       hasSpecialtyItems: data.hasSpecialtyItems,
+      hasOverloadSpaces: data.hasOverloadSpaces,
       isCustomQuote: false,
+      packageTier: calc.packageTier,
+      congestionFeeGbp: 0,
+      midweekSavingsGbp: 0,
+      regionalMultiplier: calc.regionalMultiplier,
+      depositRate: calc.commissionRate,
+      needsClearanceCrossSell: data.needsClearanceCrossSell,
       peakMultiplier: calc.peakMultiplier,
       peakReason: calc.peakReason,
       totalQuoteGbp: calc.totalQuote,
       depositDueGbp: calc.depositDueNow,
+      balanceDueGbp: calc.balanceDue,
       paymentStatus: "UNPAID",
       gclid: attr.gclid,
       gbraid: attr.gbraid,
@@ -223,19 +276,17 @@ export async function POST(request: Request) {
       console.warn("[api/stripe/checkout] Non-fatal DB save error:", dbErr);
     }
 
-    const stripeSecret = process.env.STRIPE_SECRET_KEY?.trim();
+    const stripeSecret = getNormalizedStripeSecret();
     const origin = getOrigin(request);
 
     if (!stripeSecret) {
-      const useDevSimulator =
-        process.env.STRIPE_TEST_MODE === "true" ||
-        process.env.NODE_ENV !== "production";
+      const useDevSimulator = isStripeSimulatorEnabledServer();
 
       if (useDevSimulator) {
         const desc = `${propertyLabel} • ${fromPostcode} → ${toPostcode} on ${data.moveDate}`;
         const devCheckoutUrl = `/checkout-test?ref=${encodeURIComponent(
           referenceCode
-        )}&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&desc=${encodeURIComponent(
+        )}&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&depositPct=${calc.depositPercent}&preauth=1&desc=${encodeURIComponent(
           desc
         )}&email=${encodeURIComponent(data.email)}`;
 
@@ -245,17 +296,21 @@ export async function POST(request: Request) {
           referenceCode,
           totalQuote: calc.totalQuote,
           depositDueNow: calc.depositDueNow,
+          depositPercent: calc.depositPercent,
+          balanceDue: calc.balanceDue,
           redirectUrl: devCheckoutUrl,
         });
       }
 
-      const pendingUrl = `/thank-you?ref=${encodeURIComponent(referenceCode)}&stripe=pending&total=${calc.totalQuote}&deposit=${calc.depositDueNow}`;
+      const pendingUrl = `/thank-you?ref=${encodeURIComponent(referenceCode)}&stripe=pending&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&depositPct=${calc.depositPercent}`;
       return NextResponse.json({
         ok: true,
         mode: "stripe_unconfigured",
         referenceCode,
         totalQuote: calc.totalQuote,
         depositDueNow: calc.depositDueNow,
+        depositPercent: calc.depositPercent,
+        balanceDue: calc.balanceDue,
         redirectUrl: pendingUrl,
       });
     }
@@ -270,21 +325,35 @@ export async function POST(request: Request) {
             currency: "gbp",
             unit_amount: calc.depositPence,
             product_data: {
-              name: `Vectoremovals 25% Booking Deposit (${referenceCode})`,
-              description: `${propertyLabel} • ${fromPostcode} → ${toPostcode} on ${data.moveDate} (Total quote ${formatGbp(calc.totalQuote)})`,
+              name: `Vectoremovals ${calc.depositPercent}% Deposit Pre-Authorisation (${referenceCode})`,
+              description: `${propertyLabel} • ${fromPostcode} → ${toPostcode} on ${data.moveDate} (Total ${formatGbp(calc.totalQuote)}; ${calc.balancePercent}% crew balance ${formatGbp(calc.balanceDue)} on move day)`,
             },
           },
           quantity: 1,
         },
       ],
+      payment_intent_data: {
+        capture_method: "manual",
+        metadata: {
+          referenceCode,
+          leadId,
+          totalQuoteGbp: String(calc.totalQuote),
+          depositDueGbp: String(calc.depositDueNow),
+          depositPercent: String(calc.depositPercent),
+          balanceDueGbp: String(calc.balanceDue),
+          moveDate: data.moveDate,
+          needsClearanceCrossSell: String(Boolean(data.needsClearanceCrossSell)),
+        },
+      },
       metadata: {
         referenceCode,
         leadId,
         totalQuoteGbp: String(calc.totalQuote),
         depositDueGbp: String(calc.depositDueNow),
+        depositPercent: String(calc.depositPercent),
         moveDate: data.moveDate,
       },
-      success_url: `${origin}/thank-you?ref=${encodeURIComponent(referenceCode)}&paid=1&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${origin}/thank-you?ref=${encodeURIComponent(referenceCode)}&paid=1&preauth=1&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&depositPct=${calc.depositPercent}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/quote?cancelled=1&ref=${encodeURIComponent(referenceCode)}`,
     });
 
@@ -309,6 +378,8 @@ export async function POST(request: Request) {
       referenceCode,
       totalQuote: calc.totalQuote,
       depositDueNow: calc.depositDueNow,
+      depositPercent: calc.depositPercent,
+      balanceDue: calc.balanceDue,
       checkoutUrl: session.url,
     });
   } catch (error) {

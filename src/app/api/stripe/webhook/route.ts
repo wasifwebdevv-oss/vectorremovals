@@ -1,13 +1,58 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import {
+  getNormalizedStripeSecret,
+  getNormalizedStripeWebhookSecret,
+} from "@/server/config/runtimeFlags";
+import {
+  isLocalDevJsonStoreEnabled,
+  markLocalQuoteBookedByRef,
+} from "@/server/db/localDevStore";
+import {
   ensureDatabaseReady,
   markQuoteLeadPaidInDb,
 } from "@/server/db/prisma";
+import { sendBookingPaymentReceiptEmail } from "@/server/services/marketingEmail";
+
+async function recordStripeLeadPayment(params: {
+  leadId?: string;
+  referenceCode?: string;
+  paymentStatus: "PAID" | "PRE_AUTHORIZED" | "BALANCE_PAID" | "UNPAID";
+  sessionId: string;
+  notePrefix: string;
+  amountLabel: string;
+  sendReceipt: boolean;
+}) {
+  const local = isLocalDevJsonStoreEnabled();
+  const updatedLead = local
+    ? markLocalQuoteBookedByRef(params.referenceCode || "", {
+        leadId: params.leadId,
+        sessionId: params.sessionId,
+        paymentStatus: params.paymentStatus,
+      })
+    : await (async () => {
+        await ensureDatabaseReady();
+        return markQuoteLeadPaidInDb(params);
+      })();
+
+  if (
+    updatedLead &&
+    params.sendReceipt &&
+    (params.paymentStatus === "PRE_AUTHORIZED" ||
+      params.paymentStatus === "PAID" ||
+      params.paymentStatus === "BALANCE_PAID")
+  ) {
+    await sendBookingPaymentReceiptEmail(updatedLead, params.paymentStatus).catch(
+      (emailErr) => {
+        console.warn("[api/stripe/webhook] Receipt email error:", emailErr);
+      }
+    );
+  }
+}
 
 export async function POST(request: Request) {
-  const stripeSecret = process.env.STRIPE_SECRET_KEY?.trim();
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  const stripeSecret = getNormalizedStripeSecret();
+  const webhookSecret = getNormalizedStripeWebhookSecret();
 
   if (!stripeSecret || !webhookSecret) {
     return NextResponse.json(
@@ -37,27 +82,94 @@ export async function POST(request: Request) {
     );
   }
 
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    const leadId = session.metadata?.leadId || undefined;
-    const referenceCode = session.metadata?.referenceCode || undefined;
-    const paidGbp = session.amount_total
-      ? `£${(session.amount_total / 100).toFixed(2)}`
-      : "25% deposit";
+  try {
+    if (event.type === "checkout.session.completed") {
+      const session = event.data.object as Stripe.Checkout.Session;
+      const leadId = session.metadata?.leadId || undefined;
+      const referenceCode = session.metadata?.referenceCode || undefined;
+      const isBalance = session.metadata?.paymentType === "balance";
+      const isCapturedPaid = session.payment_status === "paid";
+      const paymentStatus = isBalance
+        ? "BALANCE_PAID"
+        : isCapturedPaid
+        ? "PAID"
+        : "PRE_AUTHORIZED";
+      const paidGbp = session.amount_total
+        ? `£${(session.amount_total / 100).toFixed(2)}`
+        : session.metadata?.depositDueGbp
+        ? `£${Number(session.metadata.depositDueGbp).toFixed(2)}`
+        : "deposit";
 
-    try {
-      await ensureDatabaseReady();
-      await markQuoteLeadPaidInDb({
+      await recordStripeLeadPayment({
         leadId,
         referenceCode,
-        paymentStatus: "PAID",
+        paymentStatus,
         sessionId: session.id,
-        notePrefix: "STRIPE PAID",
+        notePrefix: isBalance
+          ? "STRIPE BALANCE PAID"
+          : isCapturedPaid
+          ? "STRIPE PAID"
+          : "STRIPE PRE-AUTH HOLD",
         amountLabel: paidGbp,
+        sendReceipt: true,
       });
-    } catch (dbErr) {
-      console.error("[api/stripe/webhook] Failed to update lead:", dbErr);
+    } else if (event.type === "payment_intent.amount_capturable_updated") {
+      const intent = event.data.object as Stripe.PaymentIntent;
+      const leadId = intent.metadata?.leadId || undefined;
+      const referenceCode = intent.metadata?.referenceCode || undefined;
+      const heldGbp = intent.amount_capturable
+        ? `£${(intent.amount_capturable / 100).toFixed(2)}`
+        : "pre-auth hold";
+
+      await recordStripeLeadPayment({
+        leadId,
+        referenceCode,
+        paymentStatus: "PRE_AUTHORIZED",
+        sessionId: intent.id,
+        notePrefix: "STRIPE PRE-AUTH HOLD",
+        amountLabel: heldGbp,
+        sendReceipt: true,
+      });
+    } else if (event.type === "payment_intent.succeeded") {
+      const intent = event.data.object as Stripe.PaymentIntent;
+      const leadId = intent.metadata?.leadId || undefined;
+      const referenceCode = intent.metadata?.referenceCode || undefined;
+      const isBalance = intent.metadata?.paymentType === "balance";
+      const capturedAmount = intent.amount_received || intent.amount;
+      const paidGbp = capturedAmount
+        ? `£${(capturedAmount / 100).toFixed(2)}`
+        : "deposit";
+
+      await recordStripeLeadPayment({
+        leadId,
+        referenceCode,
+        paymentStatus: isBalance ? "BALANCE_PAID" : "PAID",
+        sessionId: intent.id,
+        notePrefix: isBalance ? "STRIPE BALANCE PAID" : "STRIPE CAPTURED",
+        amountLabel: paidGbp,
+        sendReceipt: true,
+      });
+    } else if (event.type === "payment_intent.canceled") {
+      const intent = event.data.object as Stripe.PaymentIntent;
+      const leadId = intent.metadata?.leadId || undefined;
+      const referenceCode = intent.metadata?.referenceCode || undefined;
+
+      await recordStripeLeadPayment({
+        leadId,
+        referenceCode,
+        paymentStatus: "UNPAID",
+        sessionId: intent.id,
+        notePrefix: "STRIPE HOLD RELEASED",
+        amountLabel: "£0.00",
+        sendReceipt: false,
+      });
     }
+  } catch (dbErr) {
+    console.error("[api/stripe/webhook] Processing error:", dbErr);
+    return NextResponse.json(
+      { ok: false, error: "Webhook persistence failed" },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({ received: true });

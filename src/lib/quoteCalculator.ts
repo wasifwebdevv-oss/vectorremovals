@@ -1,13 +1,18 @@
 import {
   ACCESS_LEVEL_OPTIONS,
   ALLOWED_PICKUP_PREFIXES,
-  DEPOSIT_RATE,
+  DEFAULT_VOLUME_BY_PROPERTY_SIZE,
   DISTANCE_PRICING,
   EXTRAS_PRICING,
   LONG_CARRY_SURCHARGE_GBP,
   PEAK_MULTIPLIERS,
+  PRICING_TIERS,
   PROPERTY_OPTIONS,
+  REGIONAL_MULTIPLIERS,
   type AccessLevelId,
+  type InstantTierId,
+  type PackageTierId,
+  type PricingTierConfig,
   type PropertySizeId,
 } from "@/config/quotePricing";
 
@@ -23,14 +28,30 @@ export interface QuoteFunnelInput {
   fullPacking: boolean;
   dismantleCount: number;
   hasSpecialtyItems: boolean;
+  hasOverloadSpaces?: boolean;
+  needsClearanceCrossSell?: boolean;
   moveDate: string; // YYYY-MM-DD
+  totalVolumeM3?: number;
+  packageTier?: PackageTierId;
+}
+
+export interface RegionalPricingResolution {
+  regionId: "scotland_central" | "london" | "nationwide_custom";
+  label: string;
+  multiplier: number;
+  isInstantEligible: boolean;
+  prefix: string | null;
 }
 
 export interface MoveDateEvaluation {
   multiplier: number;
+  dayMultiplier: number;
+  noticeMultiplier: number;
   reason: string;
   isShortNotice: boolean;
+  isUrgentUnder48h: boolean;
   isPeakDay: boolean;
+  isMidweekSaver: boolean;
   isFriday: boolean;
   isSaturday: boolean;
   isLastDayOfMonth: boolean;
@@ -40,11 +61,29 @@ export interface MoveDateEvaluation {
 export interface QuoteCalculationResult {
   isCircuitBreaker: boolean;
   circuitBreakerReasons: string[];
+  regionId: RegionalPricingResolution["regionId"];
+  regionLabel: string;
+  regionalMultiplier: number;
+  regionalAdjustment: number;
+  effectiveVolumeM3: number;
+  volumeCapM3: number;
+  vehicleLabel: string;
+  vanCapacityM3: number;
+  vanFillPercent: number;
+  vanSizeSlug: string;
+  helpersSlug: string;
+  commissionRate: number;
+  depositPercent: number;
+  balancePercent: number;
+  isUrgentUnder48h: boolean;
   baseRate: number;
   distanceFee: number;
+  congestionFee: number;
   pickupAccessFee: number;
   dropoffAccessFee: number;
   accessSurchargesTotal: number;
+  packageTier: PackageTierId;
+  packageAddonFee: number;
   packingFee: number;
   dismantleFee: number;
   extrasTotal: number;
@@ -52,6 +91,7 @@ export interface QuoteCalculationResult {
   peakMultiplier: number;
   peakReason: string;
   peakAdjustment: number;
+  midweekSavingsGbp: number;
   totalQuote: number;
   depositDueNow: number;
   balanceDue: number;
@@ -103,19 +143,92 @@ export function isPickupInServiceArea(postcode: string): boolean {
   return ALLOWED_PICKUP_PREFIXES.includes(prefix);
 }
 
-export function calculateDistanceFee(distanceMiles: number): number {
+export function resolveRegionalPricing(fromPostcode: string): RegionalPricingResolution {
+  const prefix = extractUkPostcodePrefix(fromPostcode);
+  if (!prefix) {
+    return {
+      regionId: "scotland_central",
+      label: "Instant Zone",
+      multiplier: 1.0,
+      isInstantEligible: true,
+      prefix: null,
+    };
+  }
+
+  if (
+    (REGIONAL_MULTIPLIERS.scotland_central.prefixes as readonly string[]).includes(
+      prefix
+    )
+  ) {
+    return {
+      regionId: "scotland_central",
+      label: REGIONAL_MULTIPLIERS.scotland_central.label,
+      multiplier: REGIONAL_MULTIPLIERS.scotland_central.multiplier,
+      isInstantEligible: true,
+      prefix,
+    };
+  }
+
+  if (
+    (REGIONAL_MULTIPLIERS.london.prefixes as readonly string[]).includes(prefix)
+  ) {
+    return {
+      regionId: "london",
+      label: REGIONAL_MULTIPLIERS.london.label,
+      multiplier: REGIONAL_MULTIPLIERS.london.multiplier,
+      isInstantEligible: true,
+      prefix,
+    };
+  }
+
+  return {
+    regionId: "nationwide_custom",
+    label: "Nationwide Partner Network (Custom Quote)",
+    multiplier: 1.0,
+    isInstantEligible: false,
+    prefix,
+  };
+}
+
+function getTierConfig(propertySize: PropertySizeId): PricingTierConfig {
+  if (propertySize === "studio-1bed" || propertySize === "2bed" || propertySize === "3bed") {
+    return PRICING_TIERS[propertySize as InstantTierId];
+  }
+  // Fallback reference tier for custom/circuit-breaker sizes
+  return PRICING_TIERS["3bed"];
+}
+
+export function calculateDistanceFee(
+  distanceMiles: number,
+  propertySize: PropertySizeId = "2bed"
+): number {
   const miles = Math.max(0, Number.isFinite(distanceMiles) ? distanceMiles : 0);
   if (miles <= DISTANCE_PRICING.includedMiles) {
     return 0;
   }
 
+  const tier = getTierConfig(propertySize);
   const extraMiles = miles - DISTANCE_PRICING.includedMiles;
   const rate =
     miles <= DISTANCE_PRICING.midTierMaxMiles
-      ? DISTANCE_PRICING.midTierRatePerMileOverIncluded
-      : DISTANCE_PRICING.longTierRatePerMileOverIncluded;
+      ? tier.distance16To50
+      : tier.distance51To150;
 
   return roundCurrency(extraMiles * rate);
+}
+
+export function getAccessSurcharge(
+  level: AccessLevelId,
+  longCarry: boolean,
+  propertySize: PropertySizeId
+): number {
+  const opt = ACCESS_LEVEL_OPTIONS.find((item) => item.id === level);
+  const levelRate = opt
+    ? propertySize === "3bed"
+      ? opt.surchargeThreeBed
+      : opt.surchargeStandard
+    : 0;
+  return levelRate + (longCarry ? LONG_CARRY_SURCHARGE_GBP : 0);
 }
 
 export function evaluateMoveDateMultiplier(
@@ -124,9 +237,13 @@ export function evaluateMoveDateMultiplier(
 ): MoveDateEvaluation {
   const fallback: MoveDateEvaluation = {
     multiplier: PEAK_MULTIPLIERS.standard,
-    reason: "Standard Rate (Mon–Thu)",
+    dayMultiplier: PEAK_MULTIPLIERS.standard,
+    noticeMultiplier: PEAK_MULTIPLIERS.standard,
+    reason: "Standard Rate (Mon–Thu / Sun) (×1.00)",
     isShortNotice: false,
+    isUrgentUnder48h: false,
     isPeakDay: false,
+    isMidweekSaver: false,
     isFriday: false,
     isSaturday: false,
     isLastDayOfMonth: false,
@@ -139,7 +256,7 @@ export function evaluateMoveDateMultiplier(
 
   const [yStr, mStr, dStr] = moveDateIso.split("-");
   const year = Number(yStr);
-  const month = Number(mStr); // 1–12
+  const month = Number(mStr);
   const day = Number(dStr);
 
   const moveUtc = new Date(Date.UTC(year, month - 1, day));
@@ -164,24 +281,57 @@ export function evaluateMoveDateMultiplier(
     (moveUtc.getTime() - todayUtc.getTime()) / msPerDay
   );
 
-  const dayOfWeek = moveUtc.getUTCDay(); // 0 = Sun, 5 = Fri, 6 = Sat
+  const dayOfWeek = moveUtc.getUTCDay(); // 0=Sun, 5=Fri, 6=Sat
   const isFriday = dayOfWeek === 5;
   const isSaturday = dayOfWeek === 6;
   const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const isLastDayOfMonth = day === lastDayOfMonth;
 
   const isPeakDay = isFriday || isSaturday || isLastDayOfMonth;
+  const isUrgentUnder48h =
+    daysFromToday >= 0 && daysFromToday < PEAK_MULTIPLIERS.minInstantNoticeDays;
   const isShortNotice =
-    daysFromToday >= 0 &&
+    daysFromToday >= PEAK_MULTIPLIERS.minInstantNoticeDays &&
     daysFromToday < PEAK_MULTIPLIERS.shortNoticeThresholdDays;
 
-  if (isShortNotice) {
-    const peakNote = isPeakDay ? " & Peak Date" : "";
+  const dayMultiplier = isPeakDay
+    ? PEAK_MULTIPLIERS.peakDay
+    : PEAK_MULTIPLIERS.standard;
+  const noticeMultiplier = isShortNotice
+    ? PEAK_MULTIPLIERS.shortNotice
+    : PEAK_MULTIPLIERS.standard;
+
+  // CRITICAL: Max multiplier cap — never multiply peakDay (1.15) × shortNotice (1.20)
+  const multiplier = Math.max(dayMultiplier, noticeMultiplier);
+
+  if (isUrgentUnder48h) {
     return {
-      multiplier: PEAK_MULTIPLIERS.shortNotice,
-      reason: `Short Notice (< 7 days)${peakNote} (×${PEAK_MULTIPLIERS.shortNotice.toFixed(2)})`,
-      isShortNotice: true,
+      multiplier,
+      dayMultiplier,
+      noticeMultiplier,
+      reason: "Urgent (< 48 hours) — Slot Check Required",
+      isShortNotice: false,
+      isUrgentUnder48h: true,
       isPeakDay,
+      isMidweekSaver: false,
+      isFriday,
+      isSaturday,
+      isLastDayOfMonth,
+      daysFromToday,
+    };
+  }
+
+  if (isShortNotice) {
+    const capNote = isPeakDay ? " — capped at ×1.20" : "";
+    return {
+      multiplier,
+      dayMultiplier,
+      noticeMultiplier,
+      reason: `Short Notice (2–6 days${capNote}) (×${multiplier.toFixed(2)})`,
+      isShortNotice: true,
+      isUrgentUnder48h: false,
+      isPeakDay,
+      isMidweekSaver: false,
       isFriday,
       isSaturday,
       isLastDayOfMonth,
@@ -196,10 +346,14 @@ export function evaluateMoveDateMultiplier(
     if (isLastDayOfMonth) labels.push("Last Day of Month");
 
     return {
-      multiplier: PEAK_MULTIPLIERS.peakDay,
-      reason: `${labels.join(" / ")} Peak (×${PEAK_MULTIPLIERS.peakDay.toFixed(2)})`,
+      multiplier,
+      dayMultiplier,
+      noticeMultiplier,
+      reason: `${labels.join(" / ")} Peak (×${multiplier.toFixed(2)})`,
       isShortNotice: false,
+      isUrgentUnder48h: false,
       isPeakDay: true,
+      isMidweekSaver: false,
       isFriday,
       isSaturday,
       isLastDayOfMonth,
@@ -209,9 +363,13 @@ export function evaluateMoveDateMultiplier(
 
   return {
     multiplier: PEAK_MULTIPLIERS.standard,
+    dayMultiplier,
+    noticeMultiplier,
     reason: "Standard Rate (Mon–Thu / Sun) (×1.00)",
     isShortNotice: false,
+    isUrgentUnder48h: false,
     isPeakDay: false,
+    isMidweekSaver: false,
     isFriday: false,
     isSaturday: false,
     isLastDayOfMonth: false,
@@ -222,64 +380,127 @@ export function evaluateMoveDateMultiplier(
 export function getCircuitBreakerReasons(
   input: Pick<
     QuoteFunnelInput,
-    "distanceMiles" | "propertySize" | "hasSpecialtyItems"
-  >
+    | "distanceMiles"
+    | "propertySize"
+    | "hasSpecialtyItems"
+    | "hasOverloadSpaces"
+    | "totalVolumeM3"
+  >,
+  dateEval: MoveDateEvaluation,
+  region: RegionalPricingResolution
 ): string[] {
   const reasons: string[] = [];
 
+  if (region.prefix && !region.isInstantEligible) {
+    reasons.push(
+      `Pickup postcode (${region.prefix}) is outside our instant Central Belt Scotland & Greater London booking areas — we can dispatch via our Nationwide Partner Network.`
+    );
+  }
+
   if (input.distanceMiles > DISTANCE_PRICING.circuitBreakerOverMiles) {
     reasons.push(
-      `Distance (${input.distanceMiles} miles) exceeds our ${DISTANCE_PRICING.circuitBreakerOverMiles}-mile instant online limit.`
+      `Distance (${input.distanceMiles} miles) exceeds our ${DISTANCE_PRICING.circuitBreakerOverMiles}-mile instant online limit (Long-Distance Custom Quote).`
     );
   }
 
   const prop = PROPERTY_OPTIONS.find((p) => p.id === input.propertySize);
   if (prop?.circuitBreaker) {
     reasons.push(
-      `${prop.label} moves require a bespoke crew & multi-van assessment.`
+      `${prop.label} moves require a Large Move Video Survey & bespoke crew quote.`
     );
+  } else {
+    const tier = getTierConfig(input.propertySize);
+    const vol = input.totalVolumeM3 ?? 0;
+    if (vol > tier.volumeCapM3) {
+      reasons.push(
+        `Listed inventory (${vol} m³) exceeds the ${tier.volumeCapM3} m³ volume cap for ${tier.label} — requires a quick 2-min WhatsApp video walkthrough.`
+      );
+    }
+
+    if (
+      input.hasOverloadSpaces &&
+      (input.propertySize === "2bed" || input.propertySize === "3bed")
+    ) {
+      reasons.push(
+        `Full loft, garage, or shed contents on a ${tier.label} move require a quick 2-min WhatsApp video walkthrough.`
+      );
+    }
   }
 
   if (input.hasSpecialtyItems) {
     reasons.push(
-      "Specialty or heavy items (piano, safe, or items over 100kg) require specialist handling."
+      "Specialist items (piano, safe, or single item over 100kg) require a Specialist Quote."
+    );
+  }
+
+  if (dateEval.isUrgentUnder48h) {
+    reasons.push(
+      "Move date is within 48 hours — urgent slots require a quick WhatsApp / phone availability check before card pre-authorisation."
     );
   }
 
   return reasons;
 }
 
-function getAccessSurcharge(level: AccessLevelId, longCarry: boolean): number {
-  const levelRate =
-    ACCESS_LEVEL_OPTIONS.find((opt) => opt.id === level)?.surcharge ?? 0;
-  return levelRate + (longCarry ? LONG_CARRY_SURCHARGE_GBP : 0);
-}
-
 export function calculateFunnelQuote(
   input: QuoteFunnelInput,
   referenceNow: Date = new Date()
 ): QuoteCalculationResult {
-  const circuitBreakerReasons = getCircuitBreakerReasons(input);
   const prop = PROPERTY_OPTIONS.find((p) => p.id === input.propertySize);
+  const tier = getTierConfig(input.propertySize);
+  const region = resolveRegionalPricing(input.fromPostcode);
+  const dateEval = evaluateMoveDateMultiplier(input.moveDate, referenceNow);
 
-  const baseRate = prop?.baseRate ?? 0;
-  const distanceFee = calculateDistanceFee(input.distanceMiles);
+  const fallbackVol = DEFAULT_VOLUME_BY_PROPERTY_SIZE[input.propertySize] ?? 16;
+  const effectiveVolumeM3 =
+    input.totalVolumeM3 && input.totalVolumeM3 > 0
+      ? roundCurrency(input.totalVolumeM3)
+      : fallbackVol;
+
+  const vanFillPercent = Math.min(
+    100,
+    Math.round((effectiveVolumeM3 / tier.volumeCapM3) * 100)
+  );
+
+  const circuitBreakerReasons = getCircuitBreakerReasons(
+    input,
+    dateEval,
+    region
+  );
+
+  const baseRate = prop?.circuitBreaker ? 0 : tier.baseRate;
+  const commissionRate = prop?.circuitBreaker ? 0.15 : tier.commissionRate;
+  const depositPercent = Math.round(commissionRate * 100);
+  const balancePercent = 100 - depositPercent;
+
+  const distanceFee = prop?.circuitBreaker
+    ? 0
+    : calculateDistanceFee(input.distanceMiles, input.propertySize);
+
   const pickupAccessFee = getAccessSurcharge(
     input.pickupAccess,
-    input.pickupLongCarry
+    input.pickupLongCarry,
+    input.propertySize
   );
   const dropoffAccessFee = getAccessSurcharge(
     input.dropoffAccess,
-    input.dropoffLongCarry
+    input.dropoffLongCarry,
+    input.propertySize
   );
-  const accessSurchargesTotal = roundCurrency(
-    pickupAccessFee + dropoffAccessFee
-  );
+  const accessSurchargesTotal = roundCurrency(pickupAccessFee + dropoffAccessFee);
 
-  const packingFee = input.fullPacking ? EXTRAS_PRICING.fullPackingGbp : 0;
+  const resolvedPackageTier: PackageTierId =
+    input.packageTier === "premium" || input.fullPacking ? "premium" : "standard";
+
+  const packingFee = resolvedPackageTier === "premium" ? tier.packingFee : 0;
+  const packageAddonFee = packingFee;
+
   const clampedDismantle = Math.min(
     EXTRAS_PRICING.dismantleMaxItems,
-    Math.max(EXTRAS_PRICING.dismantleMinItems, Math.round(input.dismantleCount || 0))
+    Math.max(
+      EXTRAS_PRICING.dismantleMinItems,
+      Math.round(input.dismantleCount || 0)
+    )
   );
   const dismantleFee = roundCurrency(
     clampedDismantle * EXTRAS_PRICING.dismantlePerItemGbp
@@ -290,22 +511,46 @@ export function calculateFunnelQuote(
     baseRate + distanceFee + accessSurchargesTotal + extrasTotal
   );
 
-  const dateEval = evaluateMoveDateMultiplier(input.moveDate, referenceNow);
+  const regionalMultiplier = region.multiplier;
   const peakMultiplier = dateEval.multiplier;
-  const totalQuote = roundCurrency(subtotal * peakMultiplier);
-  const peakAdjustment = roundCurrency(totalQuote - subtotal);
-  const depositDueNow = roundCurrency(totalQuote * DEPOSIT_RATE);
+
+  const afterRegion = roundCurrency(subtotal * regionalMultiplier);
+  const regionalAdjustment = roundCurrency(afterRegion - subtotal);
+  const totalQuote = roundCurrency(
+    subtotal * regionalMultiplier * peakMultiplier
+  );
+  const peakAdjustment = roundCurrency(totalQuote - afterRegion);
+
+  const depositDueNow = roundCurrency(totalQuote * commissionRate);
   const balanceDue = roundCurrency(totalQuote - depositDueNow);
   const depositPence = Math.round(depositDueNow * 100);
 
   return {
     isCircuitBreaker: circuitBreakerReasons.length > 0,
     circuitBreakerReasons,
+    regionId: region.regionId,
+    regionLabel: region.label,
+    regionalMultiplier,
+    regionalAdjustment,
+    effectiveVolumeM3,
+    volumeCapM3: tier.volumeCapM3,
+    vehicleLabel: tier.vehicleLabel,
+    vanCapacityM3: tier.volumeCapM3,
+    vanFillPercent,
+    vanSizeSlug: tier.vanSizeSlug,
+    helpersSlug: tier.helpersSlug,
+    commissionRate,
+    depositPercent,
+    balancePercent,
+    isUrgentUnder48h: dateEval.isUrgentUnder48h,
     baseRate,
     distanceFee,
+    congestionFee: 0,
     pickupAccessFee,
     dropoffAccessFee,
     accessSurchargesTotal,
+    packageTier: resolvedPackageTier,
+    packageAddonFee,
     packingFee,
     dismantleFee,
     extrasTotal,
@@ -313,6 +558,7 @@ export function calculateFunnelQuote(
     peakMultiplier,
     peakReason: dateEval.reason,
     peakAdjustment,
+    midweekSavingsGbp: 0,
     totalQuote,
     depositDueNow,
     balanceDue,

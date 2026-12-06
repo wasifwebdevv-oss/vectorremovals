@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  serverExternalPackages: ["imapflow", "nodemailer"],
 };
 
 export default nextConfig;

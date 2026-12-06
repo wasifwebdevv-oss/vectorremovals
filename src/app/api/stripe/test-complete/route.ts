@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { isStripeSimulatorEnabledServer } from "@/server/config/runtimeFlags";
 import {
   isLocalDevJsonStoreEnabled,
   markLocalQuoteBookedByRef,
@@ -14,17 +15,8 @@ const testCompleteSchema = z.object({
   depositGbp: z.union([z.number(), z.string()]).optional(),
 });
 
-function isTestSimulatorAllowed(): boolean {
-  const hasRealStripeSecret = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
-  if (hasRealStripeSecret) return false;
-  return (
-    process.env.STRIPE_TEST_MODE === "true" ||
-    process.env.NODE_ENV !== "production"
-  );
-}
-
 export async function POST(request: Request) {
-  if (!isTestSimulatorAllowed()) {
+  if (!isStripeSimulatorEnabledServer()) {
     return NextResponse.json(
       { ok: false, error: "Stripe test simulator is disabled." },
       { status: 403 }
@@ -45,7 +37,7 @@ export async function POST(request: Request) {
     const numericDeposit = Number(depositGbp);
     const amountLabel = Number.isFinite(numericDeposit) && numericDeposit > 0
       ? `£${numericDeposit.toFixed(2)}`
-      : "25% deposit";
+      : "booking deposit";
 
     if (isLocalDevJsonStoreEnabled()) {
       markLocalQuoteBookedByRef(referenceCode, {

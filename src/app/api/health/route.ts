@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import {
+  getNormalizedStripeSecret,
+  isQuoteTestModeEnabledServer,
+  isStripeSimulatorEnabledServer,
+} from "@/server/config/runtimeFlags";
+import {
   getLocalQuoteCount,
   isLocalDevJsonStoreEnabled,
 } from "@/server/db/localDevStore";
@@ -17,13 +22,10 @@ function scrubCredentials(message: string): string {
 }
 
 function getStripeMode(): "live" | "stripe_test" | "simulator" | "unconfigured" {
-  const key = process.env.STRIPE_SECRET_KEY?.trim() || "";
+  const key = getNormalizedStripeSecret();
   if (key.startsWith("sk_live_")) return "live";
   if (key.startsWith("sk_test_") || key) return "stripe_test";
-  if (
-    process.env.STRIPE_TEST_MODE === "true" ||
-    process.env.NODE_ENV !== "production"
-  ) {
+  if (isStripeSimulatorEnabledServer()) {
     return "simulator";
   }
   return "unconfigured";
@@ -31,7 +33,7 @@ function getStripeMode(): "live" | "stripe_test" | "simulator" | "unconfigured" 
 
 export async function GET() {
   const stripeMode = getStripeMode();
-  const quoteTestModeEnabled = process.env.NEXT_PUBLIC_QUOTE_TEST_MODE === "true";
+  const quoteTestModeEnabled = isQuoteTestModeEnabledServer();
 
   if (isLocalDevJsonStoreEnabled()) {
     return NextResponse.json({

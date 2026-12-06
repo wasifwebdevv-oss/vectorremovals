@@ -1,28 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Building2,
   Calendar,
+  Check,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
-  Home,
   Loader2,
   Lock,
   MapPin,
   MessageCircle,
   Minus,
-  Package,
+  PackageCheck,
   Phone,
   Plus,
   Route,
   ShieldCheck,
   Sparkles,
+  Star,
   Truck,
   Wand2,
   Wrench,
@@ -30,59 +31,74 @@ import {
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import {
   ACCESS_LEVEL_OPTIONS,
-  DEPOSIT_RATE,
   DISTANCE_PRICING,
   EXTRAS_PRICING,
   LONG_CARRY_SURCHARGE_GBP,
+  PRICING_TIERS,
   PROPERTY_OPTIONS,
   type AccessLevelId,
+  type InstantTierId,
+  type PackageTierId,
   type PropertySizeId,
 } from "@/config/quotePricing";
+import {
+  PROPERTY_TYPE_GROUPS,
+  buildPresetInventoryMap,
+  calculateInventoryMetrics,
+  findPropertySubtype,
+  formatInventoryTextSummary,
+  type CustomInventoryEntry,
+  type InventoryEntry,
+} from "@/config/inventoryCatalog";
 import {
   calculateFunnelQuote,
   evaluateMoveDateMultiplier,
   formatGbp,
-  isPickupInServiceArea,
   isValidUkPostcodeOrOutcode,
   normalizeUkPostcode,
+  resolveRegionalPricing,
 } from "@/lib/quoteCalculator";
 import { getAttribution } from "@/lib/attribution";
 import { trackEvent } from "@/lib/tracking";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/FormControls";
+import { InventoryPickerStep } from "@/components/quote/InventoryPickerStep";
+import { PriceUnlockDialog } from "@/components/quote/InventoryDialogs";
 
 export interface QuoteFunnelProps {
   defaultMoveType?: string;
   defaultVanSize?: string;
   compactHeader?: boolean;
+  initialTestModeEnabled?: boolean;
 }
 
 const STEPS = [
-  { num: 1, label: "Location" },
-  { num: 2, label: "Property" },
-  { num: 3, label: "Access" },
-  { num: 4, label: "Extras" },
-  { num: 5, label: "Move Date" },
-  { num: 6, label: "Checkout" },
+  { num: 1, label: "Route & Property" },
+  { num: 2, label: "Inventory" },
+  { num: 3, label: "Packages" },
+  { num: 4, label: "Checkout" },
 ] as const;
 
-function mapInitialProperty(typeParam: string | null): PropertySizeId | "" {
-  if (!typeParam) return "";
-  if (typeParam === "small") return "studio-1bed";
-  if (typeParam === "home") return "2bed";
+function mapInitialSubtype(typeParam: string | null): string {
+  if (!typeParam) return "2-bed-house";
+  if (typeParam === "small") return "1-bed-flat";
+  if (typeParam === "home") return "2-bed-house";
   if (typeParam === "office") return "commercial";
-  return "";
+  return "2-bed-house";
 }
 
 export function QuoteFunnel({
   defaultMoveType = "",
   compactHeader = false,
+  initialTestModeEnabled = false,
 }: QuoteFunnelProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const formUid = useId();
 
   const isTestModeAvailable =
+    Boolean(initialTestModeEnabled) ||
     process.env.NEXT_PUBLIC_QUOTE_TEST_MODE === "true" ||
     searchParams.get("test") === "1";
 
@@ -90,43 +106,54 @@ export function QuoteFunnel({
   const [step, setStep] = useState<number>(1);
   const [inCircuitBreaker, setInCircuitBreaker] = useState(false);
 
-  // Step 1: Location & Distance
+  // Step 1: Route, Property Subtype, Access & Estimated Date
+  const [fromAddress, setFromAddress] = useState("");
   const [fromPostcode, setFromPostcode] = useState("");
-  const [toPostcode, setToPostcode] = useState("");
-  const [distanceInput, setDistanceInput] = useState<string>("");
-  const [distanceLookupBusy, setDistanceLookupBusy] = useState(false);
-  const [distanceLookupNote, setDistanceLookupNote] = useState("");
-  const [outOfAreaBlocked, setOutOfAreaBlocked] = useState(false);
-
-  // Step 2: Property Size
-  const [propertySize, setPropertySize] = useState<PropertySizeId | "">(
-    mapInitialProperty(defaultMoveType)
+  const [pickupSubtypeId, setPickupSubtypeId] = useState<string>(() =>
+    mapInitialSubtype(defaultMoveType)
   );
-
-  // Step 3: Access & Logistics
   const [pickupAccess, setPickupAccess] =
     useState<AccessLevelId>("ground-or-lift");
   const [pickupLongCarry, setPickupLongCarry] = useState(false);
+
+  const [toAddress, setToAddress] = useState("");
+  const [toPostcode, setToPostcode] = useState("");
+  const [dropoffSubtypeId, setDropoffSubtypeId] = useState<string>(() =>
+    mapInitialSubtype(defaultMoveType)
+  );
   const [dropoffAccess, setDropoffAccess] =
     useState<AccessLevelId>("ground-or-lift");
   const [dropoffLongCarry, setDropoffLongCarry] = useState(false);
 
-  // Step 4: Extras & Specialty Items
-  const [fullPacking, setFullPacking] = useState(defaultMoveType === "packing");
-  const [dismantleCount, setDismantleCount] = useState(0);
-  const [hasSpecialtyItems, setHasSpecialtyItems] = useState(false);
+  const [distanceInput, setDistanceInput] = useState<string>("");
+  const [distanceLookupBusy, setDistanceLookupBusy] = useState(false);
+  const [distanceLookupNote, setDistanceLookupNote] = useState("");
 
-  // Step 5: Preferred Move Date
   const [moveDate, setMoveDate] = useState("");
+  const [noMoveDateYet, setNoMoveDateYet] = useState(false);
   const [preferredTime, setPreferredTime] = useState("Morning (8am – 12pm)");
   const [todayIso, setTodayIso] = useState("");
 
-  // Step 6 / Circuit Breaker Contact & Addresses
+  // Step 2: Room-Based Inventory
+  const [usePresetList, setUsePresetList] = useState(false);
+  const [inventory, setInventory] = useState<Record<string, InventoryEntry>>({});
+  const [customItems, setCustomItems] = useState<CustomInventoryEntry[]>([]);
+
+  // Step 3: Package Comparison, Lead-Capture Modal & Circuit Breakers
+  const [pricesUnlocked, setPricesUnlocked] = useState(false);
+  const [unlockModalOpen, setUnlockModalOpen] = useState(false);
+  const [selectedPackage, setSelectedPackage] = useState<PackageTierId>(
+    defaultMoveType === "packing" ? "premium" : "standard"
+  );
+  const [dismantleCount, setDismantleCount] = useState(0);
+  const [hasManualHeavyItems, setHasManualHeavyItems] = useState(false);
+  const [hasOverloadSpaces, setHasOverloadSpaces] = useState(false);
+  const [needsClearanceCrossSell, setNeedsClearanceCrossSell] = useState(false);
+
+  // Step 4 / Circuit Breaker Contact & Confirmation
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [fromAddress, setFromAddress] = useState("");
-  const [toAddress, setToAddress] = useState("");
   const [customNotes, setCustomNotes] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
 
@@ -140,48 +167,66 @@ export function QuoteFunnel({
   useEffect(() => {
     const paramType = searchParams.get("type");
     if (paramType) {
-      const mapped = mapInitialProperty(paramType);
-      if (mapped) setPropertySize(mapped);
-      if (paramType === "packing") setFullPacking(true);
+      const mapped = mapInitialSubtype(paramType);
+      setPickupSubtypeId(mapped);
+      setDropoffSubtypeId(mapped);
+      if (paramType === "packing") setSelectedPackage("premium");
     }
     if (searchParams.get("test") === "1") {
       setTestMode(true);
     }
   }, [searchParams]);
 
-  function fillSampleData() {
-    const target = new Date();
-    target.setUTCDate(target.getUTCDate() + 10);
-    while (target.getUTCDay() !== 5) {
-      target.setUTCDate(target.getUTCDate() + 1);
-    }
-    const sampleDate = target.toISOString().split("T")[0] || "2026-12-18";
+  const pickupSubtype = useMemo(
+    () => findPropertySubtype(pickupSubtypeId),
+    [pickupSubtypeId]
+  );
+  const dropoffSubtype = useMemo(
+    () => findPropertySubtype(dropoffSubtypeId),
+    [dropoffSubtypeId]
+  );
 
-    setFromAddress("12 High Road, Leytonstone");
-    setFromPostcode("E11 1AA");
-    setToAddress("4 Whitehall, Westminster");
-    setToPostcode("SW1A 1AA");
-    setDistanceInput("11");
-    setDistanceLookupNote("Sample UK driving distance: 11 miles");
-    setOutOfAreaBlocked(false);
+  // Use whichever property size is higher-tier for pricing/circuit breaker
+  const propertySize: PropertySizeId = useMemo(() => {
+    const order: Record<PropertySizeId, number> = {
+      "studio-1bed": 1,
+      "2bed": 2,
+      "3bed": 3,
+      "4bed-plus": 4,
+      commercial: 5,
+    };
+    const p1 = pickupSubtype?.propertySizeId ?? "2bed";
+    const p2 = dropoffSubtype?.propertySizeId ?? p1;
+    return order[p2] > order[p1] ? p2 : p1;
+  }, [pickupSubtype, dropoffSubtype]);
 
-    setPropertySize("2bed");
-    setPickupAccess("stairs-1-2");
-    setPickupLongCarry(true);
-    setDropoffAccess("ground-or-lift");
-    setDropoffLongCarry(false);
-    setFullPacking(false);
-    setDismantleCount(1);
-    setHasSpecialtyItems(false);
-    setMoveDate(sampleDate);
-    setPreferredTime("Morning (8am – 12pm)");
+  const presetLabel = pickupSubtype?.presetLabel || "2 Bed House";
 
-    setFullName("Alex Tester");
-    setEmail("alex@example.co.uk");
-    setPhone("07700 900555");
-    setTermsAccepted(true);
-    setStepError("");
-  }
+  const inventoryMetrics = useMemo(
+    () => calculateInventoryMetrics(inventory, customItems),
+    [inventory, customItems]
+  );
+
+  const inventorySummaryText = useMemo(
+    () => formatInventoryTextSummary(inventoryMetrics),
+    [inventoryMetrics]
+  );
+
+  const tierConfig = useMemo(() => {
+    const key: InstantTierId =
+      propertySize === "studio-1bed" || propertySize === "2bed" || propertySize === "3bed"
+        ? propertySize
+        : "2bed";
+    return PRICING_TIERS[key];
+  }, [propertySize]);
+
+  const regionInfo = useMemo(
+    () => resolveRegionalPricing(fromPostcode),
+    [fromPostcode]
+  );
+
+  const hasSpecialtyItems =
+    inventoryMetrics.hasSpecialtyHeavyItem || hasManualHeavyItems;
 
   const distanceMiles = useMemo(() => {
     const n = Number(distanceInput);
@@ -193,59 +238,213 @@ export function QuoteFunnel({
     Number.isFinite(Number(distanceInput)) &&
     Number(distanceInput) >= 0;
 
-  const calculation = useMemo(() => {
-    const effectiveProperty: PropertySizeId =
-      propertySize || "studio-1bed";
-    return calculateFunnelQuote({
+  const activeVolumeInput =
+    inventoryMetrics.totalVolumeM3 > 0
+      ? inventoryMetrics.totalVolumeM3
+      : undefined;
+
+  // Pricing calculation across Standard Removal vs Full Pack & Move
+  const standardCalculation = useMemo(
+    () =>
+      calculateFunnelQuote({
+        fromPostcode,
+        toPostcode,
+        distanceMiles,
+        propertySize,
+        pickupAccess,
+        pickupLongCarry,
+        dropoffAccess,
+        dropoffLongCarry,
+        fullPacking: false,
+        packageTier: "standard",
+        totalVolumeM3: activeVolumeInput,
+        dismantleCount,
+        hasSpecialtyItems,
+        hasOverloadSpaces,
+        needsClearanceCrossSell,
+        moveDate,
+      }),
+    [
       fromPostcode,
       toPostcode,
       distanceMiles,
-      propertySize: effectiveProperty,
+      propertySize,
       pickupAccess,
       pickupLongCarry,
       dropoffAccess,
       dropoffLongCarry,
-      fullPacking,
+      activeVolumeInput,
       dismantleCount,
       hasSpecialtyItems,
+      hasOverloadSpaces,
+      needsClearanceCrossSell,
       moveDate,
-    });
-  }, [
-    fromPostcode,
-    toPostcode,
-    distanceMiles,
-    propertySize,
-    pickupAccess,
-    pickupLongCarry,
-    dropoffAccess,
-    dropoffLongCarry,
-    fullPacking,
-    dismantleCount,
-    hasSpecialtyItems,
-    moveDate,
-  ]);
+    ]
+  );
+
+  const premiumCalculation = useMemo(
+    () =>
+      calculateFunnelQuote({
+        fromPostcode,
+        toPostcode,
+        distanceMiles,
+        propertySize,
+        pickupAccess,
+        pickupLongCarry,
+        dropoffAccess,
+        dropoffLongCarry,
+        fullPacking: true,
+        packageTier: "premium",
+        totalVolumeM3: activeVolumeInput,
+        dismantleCount,
+        hasSpecialtyItems,
+        hasOverloadSpaces,
+        needsClearanceCrossSell,
+        moveDate,
+      }),
+    [
+      fromPostcode,
+      toPostcode,
+      distanceMiles,
+      propertySize,
+      pickupAccess,
+      pickupLongCarry,
+      dropoffAccess,
+      dropoffLongCarry,
+      activeVolumeInput,
+      dismantleCount,
+      hasSpecialtyItems,
+      hasOverloadSpaces,
+      needsClearanceCrossSell,
+      moveDate,
+    ]
+  );
+
+  const activeCalculation =
+    selectedPackage === "premium" ? premiumCalculation : standardCalculation;
 
   const dateEval = useMemo(
     () => evaluateMoveDateMultiplier(moveDate),
     [moveDate]
   );
 
+  function getDefaultSampleDate(): string {
+    const target = new Date();
+    target.setUTCDate(target.getUTCDate() + 10);
+    while (target.getUTCDay() !== 5) {
+      target.setUTCDate(target.getUTCDate() + 1);
+    }
+    return target.toISOString().split("T")[0] || "2026-12-18";
+  }
+
+  function fillSampleData() {
+    const sampleDate = getDefaultSampleDate();
+
+    setFromAddress("12 High Road, Leytonstone");
+    setFromPostcode("E11 1AA");
+    setPickupSubtypeId("2-bed-house");
+    setPickupAccess("stairs-1-2");
+    setPickupLongCarry(true);
+
+    setToAddress("4 Whitehall, Westminster");
+    setToPostcode("SW1A 1AA");
+    setDropoffSubtypeId("2-bed-house");
+    setDropoffAccess("ground-or-lift");
+    setDropoffLongCarry(false);
+
+    setDistanceInput("11");
+    setDistanceLookupNote("Sample UK driving distance: 11 miles");
+
+    setMoveDate(sampleDate);
+    setNoMoveDateYet(false);
+    setPreferredTime("Morning (8am – 12pm)");
+
+    setUsePresetList(true);
+    setInventory(buildPresetInventoryMap("2bed"));
+    setCustomItems([]);
+
+    setPricesUnlocked(true);
+    setUnlockModalOpen(false);
+    setSelectedPackage("standard");
+    setDismantleCount(1);
+    setHasManualHeavyItems(false);
+    setHasOverloadSpaces(false);
+    setNeedsClearanceCrossSell(false);
+
+    setFullName("Alex Tester");
+    setEmail("alex@example.co.uk");
+    setPhone("07700 900555");
+    setTermsAccepted(true);
+    setStepError("");
+  }
+
+  function handleTogglePresetList(next: boolean) {
+    setUsePresetList(next);
+    if (next) {
+      setInventory(buildPresetInventoryMap(propertySize));
+    } else {
+      setInventory({});
+    }
+  }
+
+  function handleSetItemQty(itemId: string, nextQty: number) {
+    setInventory((prev) => {
+      const copy = { ...prev };
+      if (nextQty <= 0) {
+        delete copy[itemId];
+      } else {
+        copy[itemId] = {
+          ...(copy[itemId] || { itemId }),
+          itemId,
+          qty: Math.min(99, nextQty),
+        };
+      }
+      return copy;
+    });
+  }
+
+  function handleUpdateItemDimensions(
+    itemId: string,
+    dims: { lengthCm: number; widthCm: number; heightCm: number; weightKg: number }
+  ) {
+    setInventory((prev) => ({
+      ...prev,
+      [itemId]: {
+        ...(prev[itemId] || { itemId, qty: 1 }),
+        itemId,
+        qty: prev[itemId]?.qty || 1,
+        ...dims,
+      },
+    }));
+  }
+
+  function handleAddCustomItem(entry: CustomInventoryEntry) {
+    setCustomItems((prev) => [...prev, entry]);
+  }
+
+  function handleUpdateCustomQty(customId: string, nextQty: number) {
+    setCustomItems((prev) =>
+      nextQty <= 0
+        ? prev.filter((it) => it.id !== customId)
+        : prev.map((it) =>
+            it.id === customId ? { ...it, qty: Math.min(99, nextQty) } : it
+          )
+    );
+  }
+
   async function handleLookupDistance(): Promise<number | null> {
     setStepError("");
     setDistanceLookupNote("");
 
-    if (!isValidUkPostcodeOrOutcode(fromPostcode) || !isValidUkPostcodeOrOutcode(toPostcode)) {
+    if (
+      !isValidUkPostcodeOrOutcode(fromPostcode) ||
+      !isValidUkPostcodeOrOutcode(toPostcode)
+    ) {
       setStepError(
-        "Enter valid UK postcodes (e.g. E11 1AA or E11 and SW1A 1AA) to calculate distance."
+        "Enter valid UK postcodes (e.g. E11 1AA and SW1A 1AA) to calculate distance."
       );
       return null;
     }
-
-    if (!isPickupInServiceArea(fromPostcode)) {
-      setOutOfAreaBlocked(true);
-      return null;
-    }
-    setOutOfAreaBlocked(false);
 
     setDistanceLookupBusy(true);
     try {
@@ -290,127 +489,143 @@ export function QuoteFunnel({
     }
   }
 
-  async function handleNextStep() {
+  async function handleStep1Continue() {
     setStepError("");
 
     if (testMode) {
-      setOutOfAreaBlocked(false);
-      setStep((prev) => Math.min(6, prev + 1));
-      return;
-    }
-
-    if (step === 1) {
-      if (fromAddress.trim().length < 3) {
-        setStepError("Please enter your full pickup street address.");
-        return;
-      }
-      if (!isValidUkPostcodeOrOutcode(fromPostcode)) {
-        setStepError("Please enter a valid UK pickup postcode (e.g. E11 1AA or E11).");
-        return;
-      }
-      if (!isPickupInServiceArea(fromPostcode)) {
-        setOutOfAreaBlocked(true);
-        return;
-      }
-      setOutOfAreaBlocked(false);
-
-      if (toAddress.trim().length < 3) {
-        setStepError("Please enter your full drop-off street address.");
-        return;
-      }
-      if (!isValidUkPostcodeOrOutcode(toPostcode)) {
-        setStepError("Please enter a valid UK drop-off postcode (e.g. SW1A 1AA or SW1A).");
-        return;
-      }
-
-      let milesToCheck = distanceMiles;
-      if (!hasValidDistance) {
-        const lookedUp = await handleLookupDistance();
-        if (lookedUp === null) {
-          setStepError(
-            "Click 'Calculate Distance' or enter the approximate road miles to continue."
-          );
-          return;
-        }
-        milesToCheck = lookedUp;
-      }
-
-      if (milesToCheck > DISTANCE_PRICING.circuitBreakerOverMiles) {
-        setInCircuitBreaker(true);
-        return;
-      }
-
       setStep(2);
       return;
     }
 
-    if (step === 2) {
-      if (!propertySize) {
-        setStepError("Please choose your property size to continue.");
-        return;
-      }
-      const chosen = PROPERTY_OPTIONS.find((p) => p.id === propertySize);
-      if (chosen?.circuitBreaker) {
-        setInCircuitBreaker(true);
-        return;
-      }
-      setStep(3);
+    if (fromAddress.trim().length < 3) {
+      setStepError("Please enter your pickup street address.");
+      return;
+    }
+    if (!isValidUkPostcodeOrOutcode(fromPostcode)) {
+      setStepError("Please enter a valid UK pickup postcode (e.g. E11 1AA).");
       return;
     }
 
-    if (step === 3) {
-      setStep(4);
+    if (toAddress.trim().length < 3) {
+      setStepError("Please enter your drop-off street address.");
+      return;
+    }
+    if (!isValidUkPostcodeOrOutcode(toPostcode)) {
+      setStepError("Please enter a valid UK drop-off postcode (e.g. SW1A 1AA).");
       return;
     }
 
-    if (step === 4) {
-      if (hasSpecialtyItems) {
-        setInCircuitBreaker(true);
-        return;
-      }
-      setStep(5);
-      return;
-    }
-
-    if (step === 5) {
+    if (!noMoveDateYet) {
       if (!moveDate) {
-        setStepError("Please select your preferred moving date.");
+        setStepError(
+          "Please select a move date or tick 'I don't have a move date yet'."
+        );
         return;
       }
       if (todayIso && moveDate < todayIso) {
         setStepError("Please choose today or a future moving date.");
         return;
       }
-      setStep(6);
+    }
+
+    let milesToCheck = distanceMiles;
+    if (!hasValidDistance) {
+      const lookedUp = await handleLookupDistance();
+      if (lookedUp === null) {
+        setStepError(
+          "Click 'Calculate' or enter approximate road miles to continue."
+        );
+        return;
+      }
+      milesToCheck = lookedUp;
+    }
+
+    const pickupProp = PROPERTY_OPTIONS.find((p) => p.id === propertySize);
+    if (
+      !regionInfo.isInstantEligible ||
+      milesToCheck > DISTANCE_PRICING.circuitBreakerOverMiles ||
+      pickupProp?.circuitBreaker ||
+      dateEval.isUrgentUnder48h
+    ) {
+      setInCircuitBreaker(true);
+      return;
+    }
+
+    setStep(2);
+  }
+
+  function handleStep2Continue() {
+    setStepError("");
+
+    if (!testMode && inventoryMetrics.totalItems === 0) {
+      setStepError(
+        "Please add at least 1 item or toggle our starter inventory list above."
+      );
+      return;
+    }
+
+    if (!testMode && activeCalculation.isCircuitBreaker) {
+      setInCircuitBreaker(true);
+      return;
+    }
+
+    setStep(3);
+    if (!pricesUnlocked && !testMode) {
+      setUnlockModalOpen(true);
     }
   }
 
-  function handleBack() {
+  const effectivePricesUnlocked = pricesUnlocked || testMode;
+
+  function handleSelectPackage(pkg: PackageTierId) {
     setStepError("");
-    if (inCircuitBreaker) {
-      setInCircuitBreaker(false);
+    if (!effectivePricesUnlocked) {
+      setUnlockModalOpen(true);
       return;
     }
-    setStep((prev) => Math.max(1, prev - 1));
+    setSelectedPackage(pkg);
+    if (!testMode && activeCalculation.isCircuitBreaker) {
+      setInCircuitBreaker(true);
+      return;
+    }
+    setStep(4);
+  }
+
+  function handleGoToStep(targetStep: number) {
+    setStepError("");
+    setInCircuitBreaker(false);
+    setStep(targetStep);
   }
 
   async function handleCustomQuoteSubmit(e: React.FormEvent) {
     e.preventDefault();
     setStepError("");
+
+    const resolvedName = fullName.trim() || (testMode ? "Alex Tester" : "");
+    const resolvedEmail = email.trim() || (testMode ? "alex@example.co.uk" : "");
+    const resolvedPhone = phone.trim() || (testMode ? "07700 900555" : "");
+
+    if (testMode) {
+      if (!fullName.trim()) setFullName(resolvedName);
+      if (!email.trim()) setEmail(resolvedEmail);
+      if (!phone.trim()) setPhone(resolvedPhone);
+    }
+
     setSubmitting(true);
 
     try {
       const propLabel =
         PROPERTY_OPTIONS.find((p) => p.id === propertySize)?.label ||
-        "Not selected yet";
+        pickupSubtype?.label ||
+        "Custom";
       const accessSummary = [
-        `Property: ${propLabel}`,
+        `Route Properties: ${pickupSubtype?.label || propLabel} → ${dropoffSubtype?.label || propLabel}`,
         hasValidDistance ? `Distance: ${distanceMiles} miles` : null,
         `Pickup access: ${pickupAccess}${pickupLongCarry ? " + Long carry (>30m)" : ""}`,
         `Drop-off access: ${dropoffAccess}${dropoffLongCarry ? " + Long carry (>30m)" : ""}`,
-        fullPacking ? "Full Packing Service requested" : null,
+        selectedPackage === "premium" ? "Premium Full Pack & Move requested" : null,
         dismantleCount > 0 ? `Dismantling items: ${dismantleCount}` : null,
-        hasSpecialtyItems ? "Specialty/heavy item (>100kg, piano, or safe)" : null,
+        inventoryMetrics.totalItems > 0 ? inventorySummaryText : null,
       ]
         .filter(Boolean)
         .join(" | ");
@@ -420,35 +635,45 @@ export function QuoteFunnel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           isCustomQuote: true,
-          fullName,
-          email,
-          phone,
+          fullName: resolvedName,
+          email: resolvedEmail,
+          phone: resolvedPhone,
           fromAddress: fromAddress || "To be confirmed",
           toAddress: toAddress || "To be confirmed",
-          fromPostcode: normalizeUkPostcode(fromPostcode),
-          toPostcode: normalizeUkPostcode(toPostcode),
+          fromPostcode: normalizeUkPostcode(fromPostcode || "E1 1AA"),
+          toPostcode: normalizeUkPostcode(toPostcode || "SW1A 1AA"),
           fromFloor: pickupAccess,
           fromLift: pickupLongCarry ? "long-carry" : "standard",
           toFloor: dropoffAccess,
           toLift: dropoffLongCarry ? "long-carry" : "standard",
-          moveDate: moveDate || "To be confirmed",
+          moveDate: moveDate || "Flexible / TBC",
           preferredTime,
           moveType: propertySize || "custom",
-          vanSize: "not-sure",
-          helpers: "driver-2-helpers",
-          needsPacking: fullPacking,
+          pickupPropertyType: pickupSubtype?.label || propLabel,
+          dropoffPropertyType: dropoffSubtype?.label || propLabel,
+          vanSize: activeCalculation.vanSizeSlug || "not-sure",
+          vehicleLabel: activeCalculation.vehicleLabel,
+          helpers: activeCalculation.helpersSlug || "driver-2-helpers",
+          needsPacking: selectedPackage === "premium",
           needsStorage: false,
+          packageTier: selectedPackage,
+          inventoryItemCount: inventoryMetrics.totalItems,
+          inventoryVolumeM3: inventoryMetrics.totalVolumeM3,
+          inventoryJson: JSON.stringify(inventoryMetrics.roomGroups),
           pickupLongCarry,
           dropoffLongCarry,
           dismantleCount,
           hasSpecialtyItems,
+          hasOverloadSpaces,
+          needsClearanceCrossSell,
           distanceMiles: hasValidDistance ? distanceMiles : undefined,
-          circuitBreakerReasons: calculation.circuitBreakerReasons,
-          largeItems: hasSpecialtyItems
-            ? "Piano / Safe / >100kg specialist item"
-            : dismantleCount > 0
-            ? `${dismantleCount} furniture item(s) for dismantling`
-            : undefined,
+          circuitBreakerReasons: activeCalculation.circuitBreakerReasons,
+          largeItems:
+            inventoryMetrics.totalItems > 0
+              ? inventorySummaryText
+              : hasSpecialtyItems
+              ? "Piano / Safe / >100kg specialist item"
+              : undefined,
           specialInstructions: [accessSummary, customNotes]
             .filter(Boolean)
             .join("\n"),
@@ -488,30 +713,66 @@ export function QuoteFunnel({
     e.preventDefault();
     setStepError("");
 
+    const resolvedFromAddress =
+      fromAddress.trim() || (testMode ? "12 High Road, Leytonstone" : "");
+    const resolvedToAddress =
+      toAddress.trim() || (testMode ? "4 Whitehall, Westminster" : "");
+    const resolvedFromPostcode =
+      fromPostcode.trim() || (testMode ? "E11 1AA" : "");
+    const resolvedToPostcode =
+      toPostcode.trim() || (testMode ? "SW1A 1AA" : "");
+    const resolvedMoveDate =
+      moveDate || (testMode ? getDefaultSampleDate() : "");
+    const resolvedFullName =
+      fullName.trim() || (testMode ? "Alex Tester" : "");
+    const resolvedEmail =
+      email.trim() || (testMode ? "alex@example.co.uk" : "");
+    const resolvedPhone =
+      phone.trim() || (testMode ? "07700 900555" : "");
+    const resolvedTermsAccepted = termsAccepted || testMode;
+
+    if (testMode) {
+      if (!fromAddress.trim()) setFromAddress(resolvedFromAddress);
+      if (!toAddress.trim()) setToAddress(resolvedToAddress);
+      if (!fromPostcode.trim()) setFromPostcode(resolvedFromPostcode);
+      if (!toPostcode.trim()) setToPostcode(resolvedToPostcode);
+      if (!moveDate) setMoveDate(resolvedMoveDate);
+      if (!fullName.trim()) setFullName(resolvedFullName);
+      if (!email.trim()) setEmail(resolvedEmail);
+      if (!phone.trim()) setPhone(resolvedPhone);
+      if (!termsAccepted) setTermsAccepted(true);
+    }
+
     if (
-      !fromAddress.trim() ||
-      !toAddress.trim() ||
-      !fromPostcode.trim() ||
-      !toPostcode.trim() ||
-      !propertySize ||
-      !moveDate
+      !resolvedFromAddress ||
+      !resolvedToAddress ||
+      !resolvedFromPostcode ||
+      !resolvedToPostcode
     ) {
       setStepError(
-        testMode
-          ? "Test Mode: Click 'Fill Sample Data' in the top bar (or complete Steps 1, 2 & 5) before testing deposit checkout."
-          : "Please complete your addresses, property size, and moving date before checkout."
+        "Please ensure both full addresses and postcodes are completed in Step 1."
       );
       return;
     }
 
-    if (calculation.isCircuitBreaker) {
+    if (!resolvedMoveDate) {
+      setStepError("Please choose your exact moving date before pre-authorising your deposit.");
+      return;
+    }
+
+    if (todayIso && resolvedMoveDate < todayIso) {
+      setStepError("Please choose today or a future moving date.");
+      return;
+    }
+
+    if (!testMode && activeCalculation.isCircuitBreaker) {
       setInCircuitBreaker(true);
       return;
     }
 
-    if (!termsAccepted) {
+    if (!resolvedTermsAccepted) {
       setStepError(
-        "Please tick the confirmation box verifying your property size and access details are accurate."
+        "Please tick the confirmation box verifying your property size, access, and listed items are accurate."
       );
       return;
     }
@@ -522,24 +783,33 @@ export function QuoteFunnel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fullName,
-          email,
-          phone,
-          fromAddress,
-          toAddress,
-          fromPostcode: normalizeUkPostcode(fromPostcode),
-          toPostcode: normalizeUkPostcode(toPostcode),
-          distanceMiles,
-          propertySize,
+          fullName: resolvedFullName,
+          email: resolvedEmail,
+          phone: resolvedPhone,
+          fromAddress: resolvedFromAddress,
+          toAddress: resolvedToAddress,
+          fromPostcode: normalizeUkPostcode(resolvedFromPostcode),
+          toPostcode: normalizeUkPostcode(resolvedToPostcode),
+          distanceMiles: hasValidDistance ? distanceMiles : 11,
+          propertySize: activeCalculation.isCircuitBreaker ? "2bed" : propertySize,
+          pickupPropertyType: pickupSubtype?.label || "2 Bed House",
+          dropoffPropertyType: dropoffSubtype?.label || "2 Bed House",
           pickupAccess,
           pickupLongCarry,
           dropoffAccess,
           dropoffLongCarry,
-          fullPacking,
+          fullPacking: selectedPackage === "premium",
+          packageTier: selectedPackage,
           dismantleCount,
-          hasSpecialtyItems,
-          moveDate,
+          hasSpecialtyItems: testMode ? false : hasSpecialtyItems,
+          hasOverloadSpaces: testMode ? false : hasOverloadSpaces,
+          needsClearanceCrossSell,
+          moveDate: resolvedMoveDate,
           preferredTime,
+          inventoryItemCount: inventoryMetrics.totalItems,
+          inventoryVolumeM3: inventoryMetrics.totalVolumeM3,
+          inventorySummary: inventorySummaryText,
+          inventoryJson: JSON.stringify(inventoryMetrics.roomGroups),
           termsAccepted: true,
           attribution: getAttribution(),
         }),
@@ -588,9 +858,20 @@ export function QuoteFunnel({
 
   const showLiveEstimatePill =
     !inCircuitBreaker &&
-    !outOfAreaBlocked &&
-    Boolean(propertySize) &&
-    !calculation.isCircuitBreaker;
+    step >= 2 &&
+    effectivePricesUnlocked &&
+    !activeCalculation.isCircuitBreaker;
+
+  const circuitBreakerHeading = dateEval.isUrgentUnder48h
+    ? "Urgent Slot Check Required (< 48 Hours)"
+    : !regionInfo.isInstantEligible
+    ? "Nationwide Partner Network Quote"
+    : hasOverloadSpaces ||
+      inventoryMetrics.totalVolumeM3 > activeCalculation.volumeCapM3
+    ? "2-Minute WhatsApp Video Walkthrough"
+    : distanceMiles > DISTANCE_PRICING.circuitBreakerOverMiles
+    ? "Long-Distance Custom Move Quote"
+    : "Bespoke Assessment Required";
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-elevated">
@@ -641,6 +922,15 @@ export function QuoteFunnel({
                 >
                   {inCircuitBreaker ? "Back to Steps" : "Preview Custom Quote"}
                 </button>
+                {step === 3 && !inCircuitBreaker && (
+                  <button
+                    type="button"
+                    onClick={() => setUnlockModalOpen(true)}
+                    className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    Preview Unlock Modal
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -653,62 +943,73 @@ export function QuoteFunnel({
           <div>
             <h2 className="font-heading text-2xl font-bold text-brand-purple">
               {inCircuitBreaker
-                ? "Request Custom Quote"
-                : "Instant UK Move Quote & Booking"}
+                ? circuitBreakerHeading
+                : step === 1
+                ? "Where are you moving from and to?"
+                : step === 2
+                ? "Tell us what you're moving"
+                : step === 3
+                ? "Select a moving package"
+                : `Review breakdown & pre-authorise ${activeCalculation.depositPercent}% deposit`}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {inCircuitBreaker
-                ? "Your move needs a quick specialist review — no need to re-type your details."
-                : "6 quick steps to calculate your fixed price and lock in your date with a 25% deposit."}
+                ? "Our senior dispatcher will confirm your tailored fixed quote and crew availability within 30 minutes (no card charge or fee today)."
+                : step === 1
+                ? "Enter both UK addresses, property sizes, and move date to build your inventory."
+                : step === 2
+                ? "Build your room-by-room inventory or use our starter list for an accurate Luton van quote."
+                : step === 3
+                ? `Compare Standard Removal vs Full Pack & Move, then lock your slot with a refundable ${activeCalculation.depositPercent}% card hold.`
+                : `Verify your route, volume cap (${activeCalculation.volumeCapM3} m³), and details before placing your ${activeCalculation.depositPercent}% card hold.`}
             </p>
           </div>
 
           {showLiveEstimatePill ? (
             <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-left sm:text-right shrink-0">
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand-orange">
-                Live Quote Estimate
+                {selectedPackage === "premium"
+                  ? "Full Pack & Move"
+                  : "Standard Removal"}
               </p>
               <p className="font-heading text-xl font-extrabold text-brand-purple">
-                {formatGbp(calculation.totalQuote)}
+                {formatGbp(activeCalculation.totalQuote)}
               </p>
               <p className="text-xs text-slate-600">
-                25% Deposit: <strong>{formatGbp(calculation.depositDueNow)}</strong>
+                {activeCalculation.depositPercent}% Hold:{" "}
+                <strong>{formatGbp(activeCalculation.depositDueNow)}</strong>
               </p>
             </div>
           ) : (
             <span className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand-orange border border-orange-200 shrink-0">
               <ShieldCheck className="h-4 w-4" />
-              Fixed Pricing • Insured
+              £50k Cover • Fixed Pricing
             </span>
           )}
         </div>
       )}
 
-      {/* 6-Step Progress Bar */}
+      {/* 4-Step Progress Tracker */}
       {!inCircuitBreaker && (
-        <nav aria-label="Quote progress" className="mb-8">
-          <ol className="grid grid-cols-6 gap-1.5 sm:gap-2">
+        <nav aria-label="Quote progress" className="mb-7">
+          <ol className="grid grid-cols-4 gap-2">
             {STEPS.map((item) => {
               const isActive = step === item.num;
               const isCompleted = step > item.num;
+              const canJump = testMode || isCompleted;
+
               return (
                 <li key={item.num} className="flex flex-col items-center">
                   <button
                     type="button"
-                    disabled={!testMode}
+                    disabled={!canJump}
                     onClick={() => {
-                      if (!testMode) return;
-                      setStepError("");
-                      setOutOfAreaBlocked(false);
-                      setStep(item.num);
+                      if (!canJump) return;
+                      handleGoToStep(item.num);
                     }}
-                    title={
-                      testMode
-                        ? `Jump to Step ${item.num}: ${item.label}`
-                        : undefined
-                    }
+                    aria-current={isActive ? "step" : undefined}
                     className={`flex flex-col items-center group ${
-                      testMode ? "cursor-pointer" : "cursor-default"
+                      canJump ? "cursor-pointer" : "cursor-default"
                     }`}
                   >
                     <div
@@ -717,7 +1018,7 @@ export function QuoteFunnel({
                           ? "bg-brand-orange text-white"
                           : isActive
                           ? "bg-brand-purple text-white ring-4 ring-brand-purple/15"
-                          : testMode
+                          : canJump
                           ? "bg-slate-200 text-slate-700 group-hover:bg-brand-purple/20"
                           : "bg-slate-100 text-slate-500"
                       }`}
@@ -725,12 +1026,12 @@ export function QuoteFunnel({
                       {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : item.num}
                     </div>
                     <span
-                      className={`mt-1.5 text-[10px] sm:text-xs font-semibold text-center leading-tight ${
+                      className={`mt-1.5 text-[11px] sm:text-xs font-semibold text-center leading-tight ${
                         isActive
                           ? "text-brand-purple"
                           : isCompleted
                           ? "text-brand-orange"
-                          : testMode
+                          : canJump
                           ? "text-slate-600 group-hover:text-brand-purple"
                           : "text-slate-400"
                       }`}
@@ -745,32 +1046,58 @@ export function QuoteFunnel({
         </nav>
       )}
 
-      {/* CIRCUIT BREAKER SCREEN */}
+      {/* CIRCUIT BREAKER: REQUEST CUSTOM QUOTE */}
       {inCircuitBreaker ? (
-        <form onSubmit={handleCustomQuoteSubmit} className="space-y-6">
+        <form noValidate={testMode} onSubmit={handleCustomQuoteSubmit} className="space-y-6">
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <Badge variant="orange" className="mb-2">
-                  Bespoke Assessment Required
+                  {circuitBreakerHeading}
                 </Badge>
                 <h3 className="font-heading text-lg font-bold text-slate-900">
-                  Let Our Senior Coordinator Tailor This Quote
+                  Let Our Dispatch Coordinator Confirm This Move Manually
                 </h3>
                 <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                  {calculation.circuitBreakerReasons.map((reason) => (
+                  {(activeCalculation.circuitBreakerReasons.length > 0
+                    ? activeCalculation.circuitBreakerReasons
+                    : ["Tailored crew & multi-van assessment requested."]
+                  ).map((reason) => (
                     <li key={reason} className="flex items-start gap-2">
                       <span className="text-brand-orange font-bold">•</span>
                       <span>{reason}</span>
                     </li>
                   ))}
                 </ul>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={getWhatsAppUrl(
+                      `Hi Vectoremovals, I need a custom quote from ${normalizeUkPostcode(
+                        fromPostcode || "UK"
+                      )} to ${normalizeUkPostcode(toPostcode || "UK")} on ${
+                        moveDate || "flexible dates"
+                      }.`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-whatsapp px-3.5 py-2 text-xs font-bold text-white hover:bg-whatsapp-hover"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>Fast-Track on WhatsApp</span>
+                  </a>
+                  <a
+                    href={BRAND.phoneHref}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-brand-purple hover:bg-amber-100"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-brand-orange" />
+                    <span>Call {BRAND.phoneDisplay}</span>
+                  </a>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Pre-filled summary */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:text-sm text-slate-700 space-y-1.5">
             <p className="font-heading font-bold text-brand-purple uppercase tracking-wider text-xs">
               Details Already Captured
@@ -779,71 +1106,75 @@ export function QuoteFunnel({
               <strong>From:</strong>{" "}
               {[fromAddress, normalizeUkPostcode(fromPostcode)]
                 .filter(Boolean)
-                .join(", ") || "Not entered"}
+                .join(", ") || "Not entered"}{" "}
+              ({pickupSubtype?.label || "Property"})
             </p>
             <p>
               <strong>To:</strong>{" "}
               {[toAddress, normalizeUkPostcode(toPostcode)]
                 .filter(Boolean)
-                .join(", ") || "Not entered"}
-              {hasValidDistance ? ` (${distanceMiles} miles)` : ""}
+                .join(", ") || "Not entered"}{" "}
+              ({dropoffSubtype?.label || "Property"})
+              {hasValidDistance ? ` • ${distanceMiles} miles` : ""}
             </p>
-            {propertySize && (
-              <p>
-                <strong>Property:</strong>{" "}
-                {PROPERTY_OPTIONS.find((p) => p.id === propertySize)?.label}
-              </p>
-            )}
             <p>
               <strong>Access:</strong> Pickup ({pickupAccess}
               {pickupLongCarry ? ", Long Carry" : ""}) • Drop-off ({dropoffAccess}
               {dropoffLongCarry ? ", Long Carry" : ""})
             </p>
-            {(fullPacking || dismantleCount > 0 || hasSpecialtyItems) && (
+            {inventoryMetrics.totalItems > 0 && (
               <p>
-                <strong>Extras:</strong>{" "}
-                {[
-                  fullPacking ? "Full Packing" : null,
-                  dismantleCount > 0 ? `${dismantleCount} Dismantle item(s)` : null,
-                  hasSpecialtyItems ? "Piano / Safe / >100kg" : null,
-                ]
-                  .filter(Boolean)
-                  .join(" • ")}
+                <strong>Inventory Captured:</strong> {inventorySummaryText}
               </p>
             )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+              <label
+                htmlFor={`${formUid}-cb-name`}
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+              >
                 Full Name *
               </label>
               <Input
+                id={`${formUid}-cb-name`}
                 required
+                autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g. Sarah Jenkins"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+              <label
+                htmlFor={`${formUid}-cb-email`}
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+              >
                 Email Address *
               </label>
               <Input
+                id={`${formUid}-cb-email`}
                 required
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="e.g. sarah@example.co.uk"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+              <label
+                htmlFor={`${formUid}-cb-phone`}
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+              >
                 UK Phone Number *
               </label>
               <Input
+                id={`${formUid}-cb-phone`}
                 required
                 type="tel"
+                autoComplete="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="e.g. 07700 900123"
@@ -852,13 +1183,17 @@ export function QuoteFunnel({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-              Notes (Preferred Dates, Heavy Items, Floor/Parking Details)
+            <label
+              htmlFor={`${formUid}-cb-notes`}
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+            >
+              Notes (Preferred Dates, Heavy Items, Parking Details)
             </label>
             <Textarea
+              id={`${formUid}-cb-notes`}
               value={customNotes}
               onChange={(e) => setCustomNotes(e.target.value)}
-              placeholder="Tell us about your preferred moving date, upright/grand piano, safe weight, or inventory…"
+              placeholder="Tell us about your flexible dates, piano/safe details, or anything else…"
             />
           </div>
 
@@ -872,9 +1207,16 @@ export function QuoteFunnel({
           )}
 
           <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={handleBack}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setInCircuitBreaker(false);
+                setStepError("");
+              }}
+            >
               <ArrowLeft className="h-4 w-4" />
-              <span>Back &amp; Edit Answers</span>
+              <span>Back &amp; Edit Details</span>
             </Button>
             <Button
               type="submit"
@@ -898,600 +1240,853 @@ export function QuoteFunnel({
         </form>
       ) : (
         <>
-          {/* STEP 1: LOCATION & DISTANCE */}
+          {/* STAGE 1: ANYVAN-STYLE ROUTE, PROPERTY TYPES & MOVE DATE */}
           {step === 1 && (
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-heading text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <MapPin className="h-5 w-5 text-brand-orange" />
-                  Step 1: Property Addresses &amp; Mileage
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Enter both full UK addresses and postcodes. First 15 miles are
-                  included free; moves over 150 miles receive a bespoke quote.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                {/* Moving From */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+              <div className="lg:col-span-8 space-y-5">
+                {/* Pickup Card */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-4">
                   <div className="flex items-center gap-2">
                     <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-purple text-xs font-bold text-white">
                       A
                     </span>
                     <span className="font-heading text-sm font-bold text-slate-900">
-                      Moving From (Pickup Property)
+                      Pickup Details
                     </span>
                   </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Full Pickup Street Address *
-                    </label>
-                    <Input
-                      value={fromAddress}
-                      onChange={(e) => setFromAddress(e.target.value)}
-                      placeholder="e.g. Flat 2, 12 High Road, Leytonstone"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Pickup Postcode *
-                    </label>
-                    <Input
-                      value={fromPostcode}
-                      onChange={(e) => {
-                        setFromPostcode(e.target.value);
-                        setOutOfAreaBlocked(false);
-                        setDistanceInput("");
-                        setDistanceLookupNote("");
-                      }}
-                      placeholder="e.g. E11 1AA"
-                      className="uppercase placeholder:normal-case"
-                    />
-                  </div>
-                </div>
 
-                {/* Moving To */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-orange text-xs font-bold text-white">
-                      B
-                    </span>
-                    <span className="font-heading text-sm font-bold text-slate-900">
-                      Moving To (Drop-Off Property)
-                    </span>
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Full Drop-Off Street Address *
-                    </label>
-                    <Input
-                      value={toAddress}
-                      onChange={(e) => setToAddress(e.target.value)}
-                      placeholder="e.g. 4 Whitehall, Westminster"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Drop-Off Postcode *
-                    </label>
-                    <Input
-                      value={toPostcode}
-                      onChange={(e) => {
-                        setToPostcode(e.target.value);
-                        setDistanceInput("");
-                        setDistanceLookupNote("");
-                      }}
-                      placeholder="e.g. SW1A 1AA"
-                      className="uppercase placeholder:normal-case"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Out of Area Gate */}
-              {outOfAreaBlocked && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-5 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="font-heading text-base font-bold text-red-900">
-                        Out of Automated Service Area
-                      </h4>
-                      <p className="mt-1 text-sm text-red-800">
-                        Our instant online booking covers UK mainland pickups
-                        (England, Wales &amp; Scotland). For offshore or island
-                        moves from{" "}
-                        <strong>{normalizeUkPostcode(fromPostcode)}</strong>,
-                        please call or WhatsApp us for ferry &amp; route pricing.
-                      </p>
-                      <div className="mt-4 flex flex-wrap gap-3">
-                        <a
-                          href={BRAND.phoneHref}
-                          className="inline-flex items-center gap-2 rounded-lg bg-brand-purple px-4 py-2 text-xs font-semibold text-white"
-                        >
-                          <Phone className="h-3.5 w-3.5 text-brand-orange" />
-                          <span>Call {BRAND.phoneDisplay}</span>
-                        </a>
-                        <a
-                          href={getWhatsAppUrl(
-                            `Hi Vectoremovals, can you cover a pickup from ${normalizeUkPostcode(fromPostcode)} to ${normalizeUkPostcode(toPostcode)}?`
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 rounded-lg bg-whatsapp px-4 py-2 text-xs font-semibold text-white"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>WhatsApp Check</span>
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Distance Calculation */}
-              {!outOfAreaBlocked && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-                    <div className="flex-1">
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                        Estimated Road Distance (Miles) *
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor={`${formUid}-from-addr`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Pickup Street Address *
                       </label>
                       <Input
-                        type="number"
-                        min={0}
-                        max={1000}
-                        value={distanceInput}
-                        onChange={(e) => setDistanceInput(e.target.value)}
-                        placeholder="Click Calculate or enter miles"
+                        id={`${formUid}-from-addr`}
+                        autoComplete="shipping street-address"
+                        value={fromAddress}
+                        onChange={(e) => setFromAddress(e.target.value)}
+                        placeholder="e.g. Flat 2, 12 High Road, Leytonstone"
                       />
                     </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={distanceLookupBusy}
-                      onClick={() => void handleLookupDistance()}
-                    >
-                      {distanceLookupBusy ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Checking…</span>
-                        </>
-                      ) : (
-                        <>
-                          <Route className="h-4 w-4 text-brand-orange" />
-                          <span>Calculate Distance</span>
-                        </>
-                      )}
-                    </Button>
+                    <div>
+                      <label
+                        htmlFor={`${formUid}-from-pc`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Pickup Postcode *
+                      </label>
+                      <Input
+                        id={`${formUid}-from-pc`}
+                        autoComplete="shipping postal-code"
+                        value={fromPostcode}
+                        onChange={(e) => {
+                          setFromPostcode(e.target.value);
+                          setDistanceInput("");
+                          setDistanceLookupNote("");
+                        }}
+                        placeholder="e.g. E11 1AA"
+                        className="uppercase placeholder:normal-case"
+                      />
+                    </div>
                   </div>
-                  {distanceLookupNote && (
-                    <p className="text-xs font-medium text-brand-purple">
-                      {distanceLookupNote}
-                    </p>
-                  )}
-                  <p className="text-xs text-slate-500">
-                    0–15 miles: Free • 16–50 miles: £1.80/mi over 15 • 51–150
-                    miles: £2.20/mi over 15 • Over 150 miles: Custom Quote.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
 
-          {/* STEP 2: PROPERTY SIZE */}
-          {step === 2 && (
-            <div className="space-y-5">
-              <div>
-                <h3 className="font-heading text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Home className="h-5 w-5 text-brand-orange" />
-                  Step 2: Select Property Size
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Standard fixed packages include a Luton van and 2 uniformed
-                  removal specialists.
-                </p>
-              </div>
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor={`${formUid}-from-type`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Pickup Property Type *
+                      </label>
+                      <Select
+                        id={`${formUid}-from-type`}
+                        value={pickupSubtypeId}
+                        onChange={(e) => {
+                          setPickupSubtypeId(e.target.value);
+                          if (usePresetList) {
+                            const nextSubtype = findPropertySubtype(e.target.value);
+                            if (nextSubtype) {
+                              setInventory(
+                                buildPresetInventoryMap(nextSubtype.propertySizeId)
+                              );
+                            }
+                          }
+                        }}
+                      >
+                        {PROPERTY_TYPE_GROUPS.map((grp) => (
+                          <optgroup key={grp.group} label={grp.group}>
+                            {grp.options.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </Select>
+                    </div>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                {PROPERTY_OPTIONS.map((opt) => {
-                  const selected = propertySize === opt.id;
-                  const Icon = opt.id === "commercial" ? Building2 : Truck;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        setPropertySize(opt.id);
-                        setStepError("");
-                      }}
-                      className={`flex flex-col justify-between rounded-xl border-2 p-4 text-left transition ${
-                        selected
-                          ? "border-brand-orange bg-orange-50/70 shadow-sm"
-                          : "border-slate-200 bg-white hover:border-brand-purple/40"
+                    <div>
+                      <label
+                        htmlFor={`${formUid}-from-floor`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Floor &amp; Lift Access
+                      </label>
+                      <Select
+                        id={`${formUid}-from-floor`}
+                        value={pickupAccess}
+                        onChange={(e) =>
+                          setPickupAccess(e.target.value as AccessLevelId)
+                        }
+                      >
+                        {ACCESS_LEVEL_OPTIONS.map((opt) => {
+                          const fee =
+                            propertySize === "3bed"
+                              ? opt.surchargeThreeBed
+                              : opt.surchargeStandard;
+                          return (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label} {fee === 0 ? "(Included)" : `(+£${fee})`}
+                            </option>
+                          );
+                        })}
+                      </Select>
+                    </div>
+                  </div>
+
+                  {regionInfo.prefix && (
+                    <div
+                      className={`rounded-lg px-3 py-2 text-xs font-medium flex items-center justify-between gap-2 ${
+                        regionInfo.isInstantEligible
+                          ? "bg-white border border-slate-200 text-slate-700"
+                          : "bg-amber-50 border border-amber-200 text-amber-900"
                       }`}
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <Icon
-                            className={`h-5 w-5 ${
-                              selected ? "text-brand-orange" : "text-brand-purple"
-                            }`}
-                          />
-                          {opt.circuitBreaker ? (
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                              Custom Quote
-                            </span>
-                          ) : (
-                            <span className="font-heading text-lg font-extrabold text-brand-purple">
-                              £{opt.baseRate}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-3 font-heading text-base font-bold text-slate-900">
-                          {opt.label}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-600">
-                          {opt.subtitle}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                      <span>
+                        {regionInfo.isInstantEligible ? (
+                          <>
+                            Service Region: <strong>{regionInfo.label}</strong>{" "}
+                            (Rate ×{regionInfo.multiplier.toFixed(2)})
+                          </>
+                        ) : (
+                          <>
+                            Outside instant Scotland &amp; London zones — click{" "}
+                            <strong>Next Step</strong> to submit a quick Nationwide Partner Custom Quote.
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  )}
 
-          {/* STEP 3: ACCESS & LOGISTICS */}
-          {step === 3 && (
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-heading text-lg font-bold text-slate-900">
-                  Step 3: Access &amp; Parking Logistics
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Declare stairs and long carries upfront for both addresses so
-                  your quote stays 100% fixed on moving day.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {/* Pickup Access */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-purple text-xs font-bold text-white">
-                      A
-                    </span>
-                    <span className="font-heading text-sm font-bold text-slate-900">
-                      Pickup ({normalizeUkPostcode(fromPostcode)})
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {ACCESS_LEVEL_OPTIONS.map((opt) => (
-                      <label
-                        key={`pickup-${opt.id}`}
-                        className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-sm cursor-pointer transition ${
-                          pickupAccess === opt.id
-                            ? "border-brand-orange bg-white font-semibold text-slate-900"
-                            : "border-slate-200 bg-white/70 text-slate-700"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <input
-                            type="radio"
-                            name="pickupAccess"
-                            checked={pickupAccess === opt.id}
-                            onChange={() => setPickupAccess(opt.id)}
-                            className="text-brand-orange focus:ring-brand-orange"
-                          />
-                          <span>{opt.label}</span>
-                        </span>
-                        <span className="text-xs font-bold text-brand-purple">
-                          {opt.surcharge === 0 ? "£0" : `+£${opt.surcharge}`}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-
-                  <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm cursor-pointer">
-                    <span className="flex items-center gap-2.5 text-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={pickupLongCarry}
-                        onChange={(e) => setPickupLongCarry(e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                      />
-                      <span>Long carry (parking &gt; 30m from door)</span>
-                    </span>
-                    <span className="text-xs font-bold text-brand-purple">
-                      +£{LONG_CARRY_SURCHARGE_GBP}
+                  <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pickupLongCarry}
+                      onChange={(e) => setPickupLongCarry(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Long carry at pickup (van parks &gt;30m from front door, +£
+                      {LONG_CARRY_SURCHARGE_GBP})
                     </span>
                   </label>
                 </div>
 
-                {/* Drop-off Access */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                {/* Delivery Card */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-4">
                   <div className="flex items-center gap-2">
                     <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-orange text-xs font-bold text-white">
                       B
                     </span>
                     <span className="font-heading text-sm font-bold text-slate-900">
-                      Drop-Off ({normalizeUkPostcode(toPostcode)})
+                      Delivery Details
                     </span>
                   </div>
 
-                  <div className="space-y-2">
-                    {ACCESS_LEVEL_OPTIONS.map((opt) => (
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
                       <label
-                        key={`dropoff-${opt.id}`}
-                        className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-sm cursor-pointer transition ${
-                          dropoffAccess === opt.id
-                            ? "border-brand-orange bg-white font-semibold text-slate-900"
-                            : "border-slate-200 bg-white/70 text-slate-700"
-                        }`}
+                        htmlFor={`${formUid}-to-addr`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
                       >
-                        <span className="flex items-center gap-2.5">
-                          <input
-                            type="radio"
-                            name="dropoffAccess"
-                            checked={dropoffAccess === opt.id}
-                            onChange={() => setDropoffAccess(opt.id)}
-                            className="text-brand-orange focus:ring-brand-orange"
-                          />
-                          <span>{opt.label}</span>
-                        </span>
-                        <span className="text-xs font-bold text-brand-purple">
-                          {opt.surcharge === 0 ? "£0" : `+£${opt.surcharge}`}
-                        </span>
+                        Drop-Off Street Address *
                       </label>
-                    ))}
-                  </div>
-
-                  <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm cursor-pointer">
-                    <span className="flex items-center gap-2.5 text-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={dropoffLongCarry}
-                        onChange={(e) => setDropoffLongCarry(e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                      <Input
+                        id={`${formUid}-to-addr`}
+                        value={toAddress}
+                        onChange={(e) => setToAddress(e.target.value)}
+                        placeholder="e.g. 4 Whitehall, Westminster"
                       />
-                      <span>Long carry (parking &gt; 30m from door)</span>
-                    </span>
-                    <span className="text-xs font-bold text-brand-purple">
-                      +£{LONG_CARRY_SURCHARGE_GBP}
+                    </div>
+                    <div>
+                      <label
+                        htmlFor={`${formUid}-to-pc`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Drop-Off Postcode *
+                      </label>
+                      <Input
+                        id={`${formUid}-to-pc`}
+                        value={toPostcode}
+                        onChange={(e) => {
+                          setToPostcode(e.target.value);
+                          setDistanceInput("");
+                          setDistanceLookupNote("");
+                        }}
+                        placeholder="e.g. SW1A 1AA"
+                        className="uppercase placeholder:normal-case"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor={`${formUid}-to-type`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Delivery Property Type *
+                      </label>
+                      <Select
+                        id={`${formUid}-to-type`}
+                        value={dropoffSubtypeId}
+                        onChange={(e) => setDropoffSubtypeId(e.target.value)}
+                      >
+                        {PROPERTY_TYPE_GROUPS.map((grp) => (
+                          <optgroup key={grp.group} label={grp.group}>
+                            {grp.options.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </Select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`${formUid}-to-floor`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Floor &amp; Lift Access
+                      </label>
+                      <Select
+                        id={`${formUid}-to-floor`}
+                        value={dropoffAccess}
+                        onChange={(e) =>
+                          setDropoffAccess(e.target.value as AccessLevelId)
+                        }
+                      >
+                        {ACCESS_LEVEL_OPTIONS.map((opt) => {
+                          const fee =
+                            propertySize === "3bed"
+                              ? opt.surchargeThreeBed
+                              : opt.surchargeStandard;
+                          return (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label} {fee === 0 ? "(Included)" : `(+£${fee})`}
+                            </option>
+                          );
+                        })}
+                      </Select>
+                    </div>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={dropoffLongCarry}
+                      onChange={(e) => setDropoffLongCarry(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Long carry at delivery (van parks &gt;30m from front door, +£
+                      {LONG_CARRY_SURCHARGE_GBP})
                     </span>
                   </label>
                 </div>
+
+                {/* Distance + Move Date Card */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                      <label
+                        htmlFor={`${formUid}-dist`}
+                        className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        UK Driving Distance (Miles) *
+                      </label>
+                      <div className="flex gap-2">
+                        <Input
+                          id={`${formUid}-dist`}
+                          type="number"
+                          min={0}
+                          max={1000}
+                          value={distanceInput}
+                          onChange={(e) => setDistanceInput(e.target.value)}
+                          placeholder="Auto or enter miles"
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={distanceLookupBusy}
+                          onClick={() => void handleLookupDistance()}
+                          className="shrink-0"
+                        >
+                          {distanceLookupBusy ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Route className="h-4 w-4 text-brand-orange" />
+                          )}
+                          <span>Calculate</span>
+                        </Button>
+                      </div>
+                      {distanceLookupNote && (
+                        <p className="text-xs font-medium text-brand-purple">
+                          {distanceLookupNote}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-500">
+                        0–15 mi Free • 16–50 mi £{tierConfig.distance16To50.toFixed(2)}/mi • 51–150 mi £{tierConfig.distance51To150.toFixed(2)}/mi • &gt;150 mi Custom Quote.
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                      <label
+                        htmlFor={`${formUid}-movedate`}
+                        className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Estimated Move Date *
+                      </label>
+                      <Input
+                        id={`${formUid}-movedate`}
+                        type="date"
+                        min={todayIso || undefined}
+                        disabled={noMoveDateYet}
+                        value={moveDate}
+                        onChange={(e) => {
+                          setMoveDate(e.target.value);
+                          setNoMoveDateYet(false);
+                        }}
+                      />
+                      <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={noMoveDateYet}
+                          onChange={(e) => setNoMoveDateYet(e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                        />
+                        <span>I don&apos;t have an exact move date yet</span>
+                      </label>
+                      {moveDate && !noMoveDateYet && (
+                        <p
+                          className={`text-[11px] font-semibold ${
+                            dateEval.isUrgentUnder48h || dateEval.multiplier > 1
+                              ? "text-amber-700"
+                              : "text-slate-500"
+                          }`}
+                        >
+                          {dateEval.isUrgentUnder48h
+                            ? "Within 48 hours — we check urgent crew availability via WhatsApp/phone before any card hold."
+                            : dateEval.reason}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                {stepError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                  >
+                    {stepError}
+                  </div>
+                )}
+
+                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-slate-500">
+                    Next step: Select your items by room &amp; get instant prices.
+                  </p>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={distanceLookupBusy}
+                    onClick={() => void handleStep1Continue()}
+                  >
+                    <span>
+                      {!testMode &&
+                      (!regionInfo.isInstantEligible ||
+                        (hasValidDistance &&
+                          distanceMiles > DISTANCE_PRICING.circuitBreakerOverMiles) ||
+                        PROPERTY_OPTIONS.find((p) => p.id === propertySize)
+                          ?.circuitBreaker ||
+                        dateEval.isUrgentUnder48h)
+                        ? "Continue to Custom Quote"
+                        : "Next Step: Build Inventory"}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
+
+              {/* Right Column: Reviews & Trust Sidebar (AnyVan Step 1 Pattern) */}
+              <aside className="lg:col-span-4 space-y-4">
+                <div className="rounded-2xl border border-slate-200 bg-brand-purple p-5 text-white space-y-3">
+                  <div className="flex items-center gap-1 text-brand-orange">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star key={n} className="h-4 w-4 fill-brand-orange text-brand-orange" />
+                    ))}
+                    <span className="ml-1.5 text-xs font-bold text-white">
+                      4.9 / 5 Rated UK Movers
+                    </span>
+                  </div>
+                  <p className="font-heading text-base font-bold leading-snug">
+                    &ldquo;Super smooth London to Manchester move. Everything protected with blankets, zero hidden fees.&rdquo;
+                  </p>
+                  <p className="text-xs text-slate-300">
+                    — Oliver H., Verified UK Home Move
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3 text-xs text-slate-700">
+                  <p className="font-heading text-sm font-bold text-brand-purple">
+                    Included with every quote
+                  </p>
+                  {[
+                    "Trained uniformed crew + Luton/Maxi fleet with blankets & straps",
+                    "£50,000 complimentary goods-in-transit insurance",
+                    "First 15 driving miles included at £0 extra charge",
+                    "Lock your slot with a 15%–20% card pre-authorisation (£0 fee if cancelled before dispatch)",
+                  ].map((line) => (
+                    <div key={line} className="flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{line}</span>
+                    </div>
+                  ))}
+                </div>
+              </aside>
             </div>
           )}
 
-          {/* STEP 4: EXTRAS & SPECIALTY ITEMS */}
-          {step === 4 && (
-            <div className="space-y-5">
-              <div>
-                <h3 className="font-heading text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Package className="h-5 w-5 text-brand-orange" />
-                  Step 4: Packing, Dismantling &amp; Specialty Items
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Add packing or furniture assembly, and let us know if you have
-                  any heavy specialist items.
-                </p>
-              </div>
+          {/* STAGE 2: ROOM-BASED INVENTORY PICKER */}
+          {step === 2 && (
+            <div className="space-y-4">
+              <InventoryPickerStep
+                presetLabel={presetLabel}
+                usePresetList={usePresetList}
+                onTogglePresetList={handleTogglePresetList}
+                inventory={inventory}
+                customItems={customItems}
+                metrics={inventoryMetrics}
+                onSetItemQty={handleSetItemQty}
+                onUpdateItemDimensions={handleUpdateItemDimensions}
+                onAddCustomItem={handleAddCustomItem}
+                onUpdateCustomQty={handleUpdateCustomQty}
+                fromPostcode={normalizeUkPostcode(fromPostcode) || fromPostcode}
+                toPostcode={normalizeUkPostcode(toPostcode) || toPostcode}
+                pickupTypeLabel={pickupSubtype?.label || "Pickup Property"}
+                dropoffTypeLabel={dropoffSubtype?.label || "Delivery Property"}
+                distanceMiles={distanceMiles}
+                hasValidDistance={hasValidDistance}
+                vehicleLabel={activeCalculation.vehicleLabel}
+                vanCapacityM3={activeCalculation.volumeCapM3}
+                vanFillPercent={activeCalculation.vanFillPercent}
+                isVolumeOverLimit={
+                  inventoryMetrics.totalVolumeM3 > activeCalculation.volumeCapM3
+                }
+                isCircuitBreaker={activeCalculation.isCircuitBreaker}
+                testMode={testMode}
+                onBack={() => handleGoToStep(1)}
+                onContinue={handleStep2Continue}
+              />
 
-              <label
-                className={`flex items-center justify-between gap-4 rounded-xl border-2 p-4 cursor-pointer transition ${
-                  fullPacking
-                    ? "border-brand-orange bg-orange-50/70"
-                    : "border-slate-200 bg-white"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={fullPacking}
-                    onChange={(e) => setFullPacking(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                  />
+              {stepError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                >
+                  {stepError}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* STAGE 3: PACKAGE SELECTION (STANDARD VS PREMIUM FULL PACK & MOVE) */}
+          {step === 3 && (
+            <div className="space-y-6">
+              {!effectivePricesUnlocked && (
+                <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-xs sm:text-sm text-brand-purple font-medium">
+                    <Lock className="h-4 w-4 text-brand-orange shrink-0" />
+                    <span>
+                      Your fixed quotes for <strong>{inventoryMetrics.totalItems} items</strong> are ready — enter your name, email &amp; phone to reveal prices.
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setUnlockModalOpen(true)}
+                  >
+                    Reveal Fixed Prices
+                  </Button>
+                </div>
+              )}
+
+              {/* Optional Extras & Move Date Confirmation Row */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <p className="font-heading text-base font-bold text-slate-900">
-                      Full Packing Service + Materials
+                    <p className="font-heading text-sm font-bold text-slate-900">
+                      Furniture Dismantling &amp; Reassembly
                     </p>
-                    <p className="text-xs sm:text-sm text-slate-600">
-                      Double-walled boxes, bubble wrap, kraft paper, and crew
-                      packing for fragile &amp; household items.
+                    <p className="text-xs text-slate-600">
+                      Beds, wardrobes &amp; dining tables (+£{EXTRAS_PRICING.dismantlePerItemGbp}/item, 0–{EXTRAS_PRICING.dismantleMaxItems})
                     </p>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease dismantle count"
+                      onClick={() => setDismantleCount((c) => Math.max(0, c - 1))}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <span className="w-7 text-center font-heading text-base font-bold text-brand-purple">
+                      {dismantleCount}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase dismantle count"
+                      onClick={() =>
+                        setDismantleCount((c) =>
+                          Math.min(EXTRAS_PRICING.dismantleMaxItems, c + 1)
+                        )
+                      }
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-                <span className="font-heading text-lg font-extrabold text-brand-purple shrink-0">
-                  +£{EXTRAS_PRICING.fullPackingGbp}
-                </span>
-              </label>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
-                <div>
-                  <p className="font-heading text-base font-bold text-slate-900">
-                    Furniture Dismantling &amp; Reassembly
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-600">
-                    Beds, wardrobes, and dining tables (+£
-                    {EXTRAS_PRICING.dismantlePerItemGbp} per item, 0–10).
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 self-start sm:self-center">
-                  <button
-                    type="button"
-                    aria-label="Decrease dismantle count"
-                    onClick={() =>
-                      setDismantleCount((c) => Math.max(0, c - 1))
-                    }
-                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 hover:bg-slate-50"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-8 text-center font-heading text-lg font-bold text-brand-purple">
-                    {dismantleCount}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Increase dismantle count"
-                    onClick={() =>
-                      setDismantleCount((c) =>
-                        Math.min(EXTRAS_PRICING.dismantleMaxItems, c + 1)
-                      )
-                    }
-                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 hover:bg-slate-50"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              <label
-                className={`flex items-start gap-3 rounded-xl border-2 p-4 cursor-pointer transition ${
-                  hasSpecialtyItems
-                    ? "border-amber-400 bg-amber-50"
-                    : "border-slate-200 bg-slate-50/60"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={hasSpecialtyItems}
-                  onChange={(e) => setHasSpecialtyItems(e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                />
-                <div>
-                  <p className="font-heading text-base font-bold text-slate-900">
-                    Piano, safe, or items over 100kg
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-600">
-                    Tick if your move includes heavy specialist items requiring
-                    tailored equipment and crew assessment.
-                  </p>
-                </div>
-              </label>
-            </div>
-          )}
-
-          {/* STEP 5: PREFERRED MOVE DATE */}
-          {step === 5 && (
-            <div className="space-y-5">
-              <div>
-                <h3 className="font-heading text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-brand-orange" />
-                  Step 5: Preferred Moving Date
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Standard Mon–Thu moves stay at 1.00× base pricing. Peak days
-                  (Fri, Sat, or last day of month) are 1.15× and short-notice
-                  moves (&lt; 7 days) are 1.20×.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    Preferred Moving Date *
-                  </label>
-                  <Input
-                    type="date"
-                    min={todayIso || undefined}
-                    value={moveDate}
-                    onChange={(e) => setMoveDate(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                    Preferred Arrival Window
-                  </label>
-                  <Select
-                    value={preferredTime}
-                    onChange={(e) => setPreferredTime(e.target.value)}
-                  >
-                    <option value="Morning (8am – 12pm)">
-                      Morning (8am – 12pm)
-                    </option>
-                    <option value="Afternoon (12pm – 4pm)">
-                      Afternoon (12pm – 4pm)
-                    </option>
-                    <option value="Evening (4pm onwards)">
-                      Evening (4pm onwards)
-                    </option>
-                    <option value="Flexible">Flexible / Any Time</option>
-                  </Select>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor={`${formUid}-pkg-date`}
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                    >
+                      Confirmed Move Date
+                    </label>
+                    <Input
+                      id={`${formUid}-pkg-date`}
+                      type="date"
+                      min={todayIso || undefined}
+                      value={moveDate}
+                      onChange={(e) => {
+                        setMoveDate(e.target.value);
+                        setNoMoveDateYet(false);
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`${formUid}-pkg-time`}
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                    >
+                      Arrival Window
+                    </label>
+                    <Select
+                      id={`${formUid}-pkg-time`}
+                      value={preferredTime}
+                      onChange={(e) => setPreferredTime(e.target.value)}
+                    >
+                      <option value="Morning (8am – 12pm)">Morning (8am – 12pm)</option>
+                      <option value="Afternoon (12pm – 4pm)">Afternoon (12pm – 4pm)</option>
+                      <option value="Evening (4pm onwards)">Evening (4pm onwards)</option>
+                      <option value="Flexible">Flexible / Any Time</option>
+                    </Select>
+                  </div>
                 </div>
               </div>
 
               {moveDate && (
                 <div
-                  className={`rounded-xl border p-4 flex items-center justify-between gap-3 ${
-                    dateEval.multiplier > 1
-                      ? "border-orange-200 bg-orange-50"
-                      : "border-emerald-200 bg-emerald-50"
+                  className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm ${
+                    dateEval.isUrgentUnder48h || dateEval.multiplier > 1
+                      ? "border-amber-200 bg-amber-50"
+                      : "border-slate-200 bg-white"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Sparkles
-                      className={`h-5 w-5 shrink-0 ${
-                        dateEval.multiplier > 1
-                          ? "text-brand-orange"
-                          : "text-emerald-600"
-                      }`}
-                    />
+                  <div className="flex items-center gap-2 text-slate-800">
+                    <Calendar className="h-4 w-4 shrink-0 text-brand-orange" />
                     <div>
-                      <p className="text-sm font-bold text-slate-900">
-                        {dateEval.reason}
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        Updated Total:{" "}
-                        <strong>{formatGbp(calculation.totalQuote)}</strong>
+                      <span>
+                        Rate Rule for <strong>{moveDate}</strong>:{" "}
+                        <strong className="text-brand-purple">{dateEval.reason}</strong>
+                      </span>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Friday/Saturday/Month-End (×1.15) and Short Notice 2–6 days (×1.20) are capped via max — never stacked.
                       </p>
                     </div>
                   </div>
-                  <span className="font-heading text-lg font-extrabold text-brand-purple">
-                    ×{dateEval.multiplier.toFixed(2)}
+                  <span className="font-bold shrink-0 text-brand-purple">
+                    {dateEval.isUrgentUnder48h
+                      ? "< 48h Check"
+                      : `×${dateEval.multiplier.toFixed(2)}`}
                   </span>
                 </div>
               )}
+
+              {/* Additional Load Checks & Cross-Sell (Spec Step 4) */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 text-xs sm:text-sm">
+                <p className="font-heading text-xs font-bold uppercase tracking-wider text-brand-purple">
+                  Important Move Checks &amp; Optional Clearance
+                </p>
+                <div className="grid grid-cols-1 gap-2.5">
+                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={hasManualHeavyItems}
+                      onChange={(e) => setHasManualHeavyItems(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Move includes a piano, safe, or single item over 100kg{" "}
+                      <span className="text-slate-500">(triggers Specialist Quote)</span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={hasOverloadSpaces}
+                      onChange={(e) => setHasOverloadSpaces(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Includes full loft, garage, or shed contents{" "}
+                      {(propertySize === "2bed" || propertySize === "3bed") && (
+                        <span className="text-slate-500">
+                          (2-min WhatsApp video walkthrough on {tierConfig.label})
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={needsClearanceCrossSell}
+                      onChange={(e) => setNeedsClearanceCrossSell(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Also interested in pre-move furniture / unwanted item clearance?{" "}
+                      <span className="text-emerald-700 font-semibold">
+                        (£0 added today — we&apos;ll message a separate clearance quote)
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Two Package Cards (Standard Removal vs Full Pack & Move) */}
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                {/* 1. Standard Removal Card */}
+                <div className="flex flex-col justify-between rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-card">
+                  <div>
+                    <div className="bg-brand-purple px-5 py-5 text-white flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                          Standard
+                        </p>
+                        <h3 className="mt-0.5 font-heading text-xl font-extrabold">
+                          Removal Service
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-200">
+                          {standardCalculation.vehicleLabel} (Up to {standardCalculation.volumeCapM3} m³).
+                        </p>
+                      </div>
+                      <Truck className="h-6 w-6 text-brand-orange shrink-0" />
+                    </div>
+
+                    <div className="p-5 space-y-4">
+                      <div className="border-b border-slate-100 pb-4">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Fixed Total Price (Inc. VAT)
+                        </p>
+                        <p
+                          className={`mt-1 font-heading text-3xl font-extrabold text-brand-purple transition ${
+                            !effectivePricesUnlocked ? "blur-md select-none" : ""
+                          }`}
+                        >
+                          {formatGbp(standardCalculation.totalQuote)}
+                        </p>
+                        <p
+                          className={`text-xs text-slate-600 mt-1 ${
+                            !effectivePricesUnlocked ? "blur-sm select-none" : ""
+                          }`}
+                        >
+                          {standardCalculation.depositPercent}% Pre-Auth Hold today:{" "}
+                          <strong className="text-brand-orange">
+                            {formatGbp(standardCalculation.depositDueNow)}
+                          </strong>{" "}
+                          • {standardCalculation.balancePercent}% to crew:{" "}
+                          <strong>{formatGbp(standardCalculation.balanceDue)}</strong>
+                        </p>
+                      </div>
+
+                      <ul className="space-y-2 text-xs text-slate-700">
+                        {[
+                          `${standardCalculation.vehicleLabel} (up to ${standardCalculation.volumeCapM3} m³)`,
+                          "Complimentary £50,000 goods-in-transit cover",
+                          "Transit blankets, floor runners & tie-down straps",
+                          "First 15 driving miles included at £0",
+                          "Free card hold release if crew isn't confirmed within 30 mins",
+                        ].map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-5">
+                    <Button
+                      type="button"
+                      variant={selectedPackage === "standard" ? "primary" : "secondary"}
+                      size="lg"
+                      className="w-full"
+                      onClick={() => handleSelectPackage("standard")}
+                    >
+                      <span>
+                        {effectivePricesUnlocked
+                          ? "Select Standard"
+                          : "Unlock Standard"}
+                      </span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 2. Premium Full Pack & Move Card */}
+                <div className="flex flex-col justify-between rounded-2xl border-2 border-brand-orange bg-white overflow-hidden shadow-elevated">
+                  <div>
+                    <div className="bg-brand-orange px-5 py-5 text-white flex items-start justify-between gap-3">
+                      <div>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-purple px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                          <Sparkles className="h-3 w-3 text-brand-orange" />
+                          Stress-Free • Full Pack
+                        </span>
+                        <h3 className="mt-1.5 font-heading text-xl font-extrabold">
+                          Full Pack &amp; Move
+                        </h3>
+                        <p className="mt-1 text-xs text-orange-50">
+                          Tier-matched full packing crew + all boxes, tape &amp; paper (+
+                          {formatGbp(tierConfig.packingFee)} for {tierConfig.label}).
+                        </p>
+                      </div>
+                      <PackageCheck className="h-6 w-6 text-white shrink-0" />
+                    </div>
+
+                    <div className="p-5 space-y-4">
+                      <div className="border-b border-slate-100 pb-4">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Fixed Total Price (Inc. VAT)
+                        </p>
+                        <p
+                          className={`mt-1 font-heading text-3xl font-extrabold text-brand-purple transition ${
+                            !effectivePricesUnlocked ? "blur-md select-none" : ""
+                          }`}
+                        >
+                          {formatGbp(premiumCalculation.totalQuote)}
+                        </p>
+                        <p
+                          className={`text-xs text-slate-600 mt-1 ${
+                            !effectivePricesUnlocked ? "blur-sm select-none" : ""
+                          }`}
+                        >
+                          {premiumCalculation.depositPercent}% Pre-Auth Hold today:{" "}
+                          <strong className="text-brand-orange">
+                            {formatGbp(premiumCalculation.depositDueNow)}
+                          </strong>{" "}
+                          • {premiumCalculation.balancePercent}% to crew:{" "}
+                          <strong>{formatGbp(premiumCalculation.balanceDue)}</strong>
+                        </p>
+                      </div>
+
+                      <ul className="space-y-2 text-xs text-slate-700">
+                        {[
+                          "Everything included in Standard Removal",
+                          `Full home & fragile packing (+£${tierConfig.packingFee} tier pack rate)`,
+                          "Double-walled boxes, bubble wrap & kraft paper included",
+                          "Mattress & sofa protective covers on move day",
+                          "Priority morning dispatch guarantee",
+                        ].map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-brand-orange shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-5">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      className="w-full"
+                      onClick={() => handleSelectPackage("premium")}
+                    >
+                      <span>
+                        {effectivePricesUnlocked
+                          ? "Select Full Pack & Move"
+                          : "Unlock Full Pack"}
+                      </span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+                <Button type="button" variant="outline" onClick={() => handleGoToStep(2)}>
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Back to Inventory</span>
+                </Button>
+                <p className="text-xs text-slate-500">
+                  {inventoryMetrics.totalItems} items • {inventoryMetrics.totalVolumeM3} m³
+                </p>
+              </div>
             </div>
           )}
 
-          {/* STEP 6: REVIEW, TERMS & 25% DEPOSIT CHECKOUT */}
-          {step === 6 && (
-            <form onSubmit={handleDepositCheckout} className="space-y-6">
-              <div>
-                <h3 className="font-heading text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-brand-orange" />
-                  Step 6: Review Price Breakdown &amp; Pay 25% Deposit
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  Lock in your moving crew today with a{" "}
-                  {Math.round(DEPOSIT_RATE * 100)}% deposit. Remaining balance is
-                  payable on completion.
-                </p>
-              </div>
-
-              {/* Itemized Breakdown */}
+          {/* STAGE 4: CHECKOUT & PRE-AUTH DEPOSIT HOLD */}
+          {step === 4 && (
+            <form noValidate={testMode} onSubmit={handleDepositCheckout} className="space-y-6">
+              {/* Itemized Price Breakdown */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-slate-600">
-                    Base Rate (
-                    {PROPERTY_OPTIONS.find((p) => p.id === propertySize)?.label}
-                    )
+                    Tier Base ({tierConfig.label} • {activeCalculation.vehicleLabel} • up to{" "}
+                    {activeCalculation.volumeCapM3} m³)
                   </span>
                   <span className="font-semibold text-slate-900">
-                    {formatGbp(calculation.baseRate)}
+                    {formatGbp(activeCalculation.baseRate)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-600">
-                    Distance Fee ({distanceMiles} miles)
+                    Distance Fee ({distanceMiles} miles — first 15 mi free)
                   </span>
                   <span className="font-semibold text-slate-900">
-                    {formatGbp(calculation.distanceFee)}
+                    {formatGbp(activeCalculation.distanceFee)}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -1499,104 +2094,175 @@ export function QuoteFunnel({
                     Pickup Access ({normalizeUkPostcode(fromPostcode)})
                   </span>
                   <span className="font-semibold text-slate-900">
-                    {formatGbp(calculation.pickupAccessFee)}
+                    {formatGbp(activeCalculation.pickupAccessFee)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-600">
-                    Drop-Off Access ({normalizeUkPostcode(toPostcode)})
+                    Delivery Access ({normalizeUkPostcode(toPostcode)})
                   </span>
                   <span className="font-semibold text-slate-900">
-                    {formatGbp(calculation.dropoffAccessFee)}
+                    {formatGbp(activeCalculation.dropoffAccessFee)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-600">
-                    Extras (Packing {fullPacking ? "Yes" : "No"}, Dismantling:{" "}
-                    {dismantleCount})
+                    Package &amp; Extras (
+                    {selectedPackage === "premium"
+                      ? "Full Pack & Move"
+                      : "Standard Removal"}
+                    , Dismantling: {dismantleCount})
                   </span>
                   <span className="font-semibold text-slate-900">
-                    {formatGbp(calculation.extrasTotal)}
+                    {formatGbp(activeCalculation.extrasTotal)}
                   </span>
                 </div>
+                {activeCalculation.regionalMultiplier > 1 && (
+                  <div className="flex justify-between border-t border-slate-200 pt-2.5">
+                    <span className="text-slate-600">
+                      {activeCalculation.regionLabel} Rate (×
+                      {activeCalculation.regionalMultiplier.toFixed(2)})
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      +{formatGbp(activeCalculation.regionalAdjustment)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-slate-200 pt-2.5">
-                  <span className="text-slate-600">{calculation.peakReason}</span>
+                  <span className="text-slate-600">{activeCalculation.peakReason}</span>
                   <span className="font-semibold text-slate-900">
-                    {calculation.peakAdjustment > 0
-                      ? `+${formatGbp(calculation.peakAdjustment)}`
+                    {activeCalculation.peakAdjustment > 0
+                      ? `+${formatGbp(activeCalculation.peakAdjustment)}`
                       : "£0"}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-slate-300 pt-3 text-base font-bold text-brand-purple">
-                  <span>Total Fixed Quote</span>
-                  <span>{formatGbp(calculation.totalQuote)}</span>
+                  <span>Total Fixed Quote (Inc. VAT)</span>
+                  <span>{formatGbp(activeCalculation.totalQuote)}</span>
                 </div>
                 <div className="flex justify-between rounded-xl bg-brand-purple px-4 py-3 text-white font-bold">
-                  <span>25% Deposit Due Now</span>
+                  <span>
+                    {activeCalculation.depositPercent}% Deposit Pre-Authorisation Hold Today
+                  </span>
                   <span className="text-brand-orange text-lg">
-                    {formatGbp(calculation.depositDueNow)}
+                    {formatGbp(activeCalculation.depositDueNow)}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 text-right">
-                  Remaining balance due on moving day:{" "}
-                  {formatGbp(calculation.balanceDue)}
-                </p>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-600">
+                  <span>
+                    Card hold only — £0 fee if released before dispatch confirmation.
+                  </span>
+                  <span className="font-semibold text-slate-800">
+                    {activeCalculation.balancePercent}% Balance to crew on move day:{" "}
+                    {formatGbp(activeCalculation.balanceDue)}
+                  </span>
+                </div>
+                {needsClearanceCrossSell && (
+                  <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-medium">
+                    Pre-move clearance flagged — £0 added today; our coordinator will send a separate WhatsApp quote.
+                  </p>
+                )}
               </div>
 
-              {/* Captured Addresses Summary */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-                <div>
-                  <p className="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
-                    Moving From
+              {/* Collapsible Inventory & Route Verification */}
+              <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs sm:text-sm">
+                <summary className="flex cursor-pointer items-center justify-between font-bold text-brand-purple">
+                  <span>
+                    Route &amp; Listed Inventory ({inventoryMetrics.totalItems} items •{" "}
+                    {inventoryMetrics.totalVolumeM3} m³)
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-slate-400" />
+                </summary>
+                <div className="mt-3 border-t border-slate-100 pt-3 space-y-2 text-xs text-slate-700">
+                  <p>
+                    <strong>From:</strong> {fromAddress || "Not entered"},{" "}
+                    {normalizeUkPostcode(fromPostcode)} ({pickupSubtype?.label})
                   </p>
-                  <p className="mt-0.5 font-medium text-slate-900">
-                    {fromAddress || "Address not entered"}
-                    {fromPostcode ? `, ${normalizeUkPostcode(fromPostcode)}` : ""}
+                  <p>
+                    <strong>To:</strong> {toAddress || "Not entered"},{" "}
+                    {normalizeUkPostcode(toPostcode)} ({dropoffSubtype?.label})
+                  </p>
+                  <p>
+                    <strong>Items:</strong> {inventorySummaryText}
                   </p>
                 </div>
-                <div>
-                  <p className="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
-                    Moving To
-                  </p>
-                  <p className="mt-0.5 font-medium text-slate-900">
-                    {toAddress || "Address not entered"}
-                    {toPostcode ? `, ${normalizeUkPostcode(toPostcode)}` : ""}
+              </details>
+
+              {/* Move Date Verification if user checked "don't have a move date yet" */}
+              {(!moveDate || noMoveDateYet) && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  <div>
+                    <label
+                      htmlFor={`${formUid}-final-date`}
+                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-amber-950"
+                    >
+                      Select Your Move Date to Lock Deposit *
+                    </label>
+                    <Input
+                      id={`${formUid}-final-date`}
+                      type="date"
+                      required
+                      min={todayIso || undefined}
+                      value={moveDate}
+                      onChange={(e) => {
+                        setMoveDate(e.target.value);
+                        setNoMoveDateYet(false);
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-amber-900">
+                    Need to confirm exact dates later? Call or request a callback — online deposit bookings reserve a specific moving day.
                   </p>
                 </div>
-              </div>
+              )}
 
               {/* Contact Details */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  <label
+                    htmlFor={`${formUid}-ck-name`}
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                  >
                     Full Name *
                   </label>
                   <Input
+                    id={`${formUid}-ck-name`}
                     required
+                    autoComplete="name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Sarah Jenkins"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  <label
+                    htmlFor={`${formUid}-ck-email`}
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                  >
                     Email Address *
                   </label>
                   <Input
+                    id={`${formUid}-ck-email`}
                     required
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="e.g. sarah@example.co.uk"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  <label
+                    htmlFor={`${formUid}-ck-phone`}
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                  >
                     UK Phone Number *
                   </label>
                   <Input
+                    id={`${formUid}-ck-phone`}
                     required
                     type="tel"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="e.g. 07700 900123"
@@ -1604,27 +2270,21 @@ export function QuoteFunnel({
                 </div>
               </div>
 
-              {/* Mandatory Accuracy Checkbox */}
+              {/* Mandatory Confirmation Checkbox */}
               <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-orange-50/40 p-4 cursor-pointer">
                 <input
                   type="checkbox"
-                  required
                   checked={termsAccepted}
                   onChange={(e) => setTermsAccepted(e.target.checked)}
                   className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
                 />
                 <span className="text-xs sm:text-sm leading-relaxed text-slate-700">
-                  I confirm that the property size, floor/lift access, parking
-                  distance, and items declared above are accurate, and I accept
-                  the{" "}
-                  <Link
-                    href="/terms"
-                    className="font-semibold text-brand-purple underline"
-                  >
+                  I confirm the property size, volume cap, and access details are accurate.
+                  Undeclared items, stairs, or council parking bay suspensions may incur additional charges on moving day. ({" "}
+                  <Link href="/terms" className="font-semibold text-brand-purple underline">
                     Terms &amp; Conditions
-                  </Link>{" "}
-                  (undeclared stairs, long carries, or extra items may incur
-                  additional charges on moving day).
+                  </Link>
+                  )
                 </span>
               </label>
 
@@ -1638,14 +2298,14 @@ export function QuoteFunnel({
               )}
 
               <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-2">
-                <Button type="button" variant="outline" onClick={handleBack}>
+                <Button type="button" variant="outline" onClick={() => handleGoToStep(3)}>
                   <ArrowLeft className="h-4 w-4" />
-                  <span>Back</span>
+                  <span>Back to Packages</span>
                 </Button>
                 <Button
                   type="submit"
                   size="lg"
-                  disabled={submitting || !termsAccepted}
+                  disabled={submitting}
                   className="w-full sm:w-auto min-w-[280px]"
                 >
                   {submitting ? (
@@ -1655,9 +2315,10 @@ export function QuoteFunnel({
                     </>
                   ) : (
                     <>
-                      <Lock className="h-4 w-4" />
+                      <CreditCard className="h-4 w-4" />
                       <span>
-                        Pay 25% Deposit ({formatGbp(calculation.depositDueNow)})
+                        Pre-Authorise {activeCalculation.depositPercent}% Deposit (
+                        {formatGbp(activeCalculation.depositDueNow)})
                       </span>
                     </>
                   )}
@@ -1665,49 +2326,25 @@ export function QuoteFunnel({
               </div>
             </form>
           )}
-
-          {/* Error & Footer Controls for Steps 1–5 */}
-          {step < 6 && (
-            <>
-              {stepError && (
-                <div
-                  role="alert"
-                  className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-                >
-                  {stepError}
-                </div>
-              )}
-
-              <div className="mt-7 pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
-                {step > 1 ? (
-                  <Button type="button" variant="outline" onClick={handleBack}>
-                    <ArrowLeft className="h-4 w-4" />
-                    <span>Back</span>
-                  </Button>
-                ) : (
-                  <span className="text-xs text-slate-500">
-                    Step {step} of {STEPS.length}
-                  </span>
-                )}
-
-                {!outOfAreaBlocked && (
-                  <Button
-                    type="button"
-                    size="lg"
-                    disabled={distanceLookupBusy}
-                    onClick={() => void handleNextStep()}
-                  >
-                    <span>
-                      {step === 5 ? "Review & Checkout" : "Continue"}
-                    </span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            </>
-          )}
         </>
       )}
+
+      {/* AnyVan-style Lead-Capture Modal before showing Package Prices */}
+      <PriceUnlockDialog
+        open={unlockModalOpen}
+        fullName={fullName}
+        email={email}
+        phone={phone}
+        testMode={testMode}
+        onChangeName={setFullName}
+        onChangeEmail={setEmail}
+        onChangePhone={setPhone}
+        onUnlock={() => {
+          setPricesUnlocked(true);
+          setUnlockModalOpen(false);
+        }}
+        onClose={() => setUnlockModalOpen(false)}
+      />
     </div>
   );
 }
