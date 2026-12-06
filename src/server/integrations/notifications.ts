@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import type { CallbackLead, QuoteLead } from "@prisma/client";
-import { BRAND, getWhatsAppUrl } from "@/config/brand";
+import { BRAND, getCustomerWhatsAppUrl } from "@/config/brand";
 import { stripWrappingQuotes } from "@/server/config/runtimeFlags";
 
 function escapeHtml(value: unknown): string {
@@ -149,7 +149,8 @@ function formatEstimate(lead: QuoteLead): string {
 
 function buildAdminQuoteEmail(lead: QuoteLead) {
   const estimateStr = formatEstimate(lead);
-  const whatsappLink = getWhatsAppUrl(
+  const whatsappLink = getCustomerWhatsAppUrl(
+    lead.phone,
     `Hi ${lead.fullName}, following up on your ${BRAND.name} quote ${lead.referenceCode}.`
   );
   const campaignSource = lead.gclid

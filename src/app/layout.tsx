@@ -11,25 +11,25 @@ import { SiteShell } from "@/components/layout/SiteShell";
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.siteUrl),
   title: {
-    default: `${BRAND.name} — UK House Removals, Man & Van & Storage Solutions`,
+    default: `${BRAND.name} — Fixed-Price UK House Removals, Packing & Office Moves`,
     template: `%s | ${BRAND.name}`,
   },
   description:
-    "Reliable UK house removals, flat moves, man and van, packing, and door-to-vault storage solutions across London and nationwide UK. Fixed transparent quotes in 2 hours.",
+    "Instant inventory-based fixed removal quotes across Central Belt Scotland, Greater London, and Nationwide UK. Luton 3.5t & 7.5t fleets, full packing, furniture dismantling, and £50,000 Goods in Transit cover.",
   openGraph: {
     type: "website",
     locale: "en_GB",
     siteName: BRAND.name,
-    title: `${BRAND.name} — Moving • Storage • Solutions`,
+    title: `${BRAND.name} — ${BRAND.tagline}`,
     description:
-      "Fully insured UK removals, packing, and containerised storage across London and nationwide.",
+      "Fixed-price UK house removals, flat moves, full packing, furniture assembly, and nationwide partner dispatch with £50,000 Goods in Transit insurance.",
     images: ["/images/hero-movers.jpg"],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${BRAND.name} — UK Removals & Storage`,
+    title: `${BRAND.name} — Fixed-Price UK Removals & Packing`,
     description:
-      "Stress-free house moves, man and van, and secure storage across the UK.",
+      "Build your itemised moving inventory online for an instant fixed quote across Scotland, London & the UK.",
     images: ["/images/hero-movers.jpg"],
   },
 };

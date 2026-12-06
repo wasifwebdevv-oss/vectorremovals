@@ -5,53 +5,53 @@ export interface FaqItem {
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    question: "How far in advance should I book my UK move?",
+    question: "How does your instant fixed-price quote system work?",
     answer:
-      "For weekend or end-of-month house moves, we recommend booking 1 to 3 weeks ahead to secure your preferred time slot. However, we keep dedicated vans available for short-notice and same-day man & van moves across London and the UK—call or WhatsApp us to check today's availability.",
+      "Select your pickup and drop-off addresses, floor levels, and move date, then tick off your furniture and boxes in our room-by-room inventory calculator. The system calculates exact cubic volume (m³), assigns the right Luton 3.5t or 7.5t fleet and crew size, and gives you an instant fixed quote — with zero hidden stair or fuel surprises.",
   },
   {
-    question: "Are my belongings insured during transit and storage?",
+    question: "What areas qualify for instant online quotes vs. nationwide dispatch?",
     answer:
-      "Yes. Vectoremovals carries comprehensive Goods in Transit insurance and Public Liability cover as standard. Our crews also use quilted transit blankets, mattress covers, and ratchet straps on every job to prevent damage before it happens.",
+      "Moves across Central Belt Scotland (EH, G, FK, KY postcodes) and East & Greater London (E, EC, WC, N, NW, SE, SW, W, IG, RM, DA, BR, CR, EN, HA, KT, SM, TW, UB, WD) receive instant fixed-price booking with our own in-house Luton fleet. Longer UK routes and postcodes outside these zones are routed seamlessly through our vetted Nationwide Partner Network with a fast fixed quote.",
   },
   {
-    question: "How do I know which van size I need?",
+    question: "How much is the booking deposit and how does the refundable hold work?",
     answer:
-      "As a quick guide: a Medium Van suits 15–20 boxes and small furniture; a Long Wheelbase (LWB) Van fits most studios and 1-bedroom flats; a Luton Box Van with tail lift handles 2 to 3-bedroom homes. If you are unsure, select 'Not Sure' in the quote form or send quick room photos on WhatsApp and we will recommend the exact size.",
+      "You only place a small refundable card pre-authorisation hold via Stripe to reserve your crew: 20% for Studio / 1-Bed moves, 18% for 2-Bed homes, and 15% for 3-Bed houses. No money is permanently charged upfront until your crew dispatch is confirmed, and if a crew is unavailable for your slot the hold is released automatically at £0 cost. The remaining 80%–85% balance is paid on move day.",
   },
   {
-    question: "How does your Storage Solutions service work?",
+    question: "Are my belongings insured during the move?",
     answer:
-      "Instead of hiring a van and loading a self-storage unit twice, our crew collects directly from your property, wraps your furniture, places everything into clean, dry, 24/7 CCTV-monitored indoor containers, and redelivers straight to your new address whenever you are ready.",
+      "Yes. Every move includes £50,000 Goods in Transit cover alongside Public Liability insurance as standard. Our crews wrap furniture in quilted transit blankets, fit mattress protectors, and secure loads with ratchet straps on every trip.",
   },
   {
-    question: "Can you dismantle and reassemble beds and wardrobes?",
+    question: "What fleet sizes do you use and what if I'm unsure of capacity?",
     answer:
-      "Yes. Our removal teams carry full toolkits to dismantle and reassemble standard beds, ottoman frames, dining tables, and flat-pack wardrobes. All screws and brackets are bagged and labelled so nothing goes missing.",
+      "Rather than cramping a home into small short-wheelbase vans, our core fleet runs Luton 3.5t box vans with tail lifts (up to 18 m³), Maxi/extended Luton setups (up to 25 m³), and 2-Luton or 7.5t lorry dispatches (up to 35 m³) with 2 to 3 uniformed movers. Just add your items honestly in Step 2 and our calculator selects the right capacity automatically — or book a bespoke video survey for 4+ bed homes.",
   },
   {
-    question: "Do you supply packing boxes and materials?",
+    question: "Can your crew handle full packing, boxes, and dismantling?",
     answer:
-      "We can supply heavy-duty double-walled cartons, wardrobe boxes, bubble wrap, packing paper, and tape ahead of your move—or handle the entire packing process for you the day before moving day.",
+      "Yes. Choose our Essential Self-Pack tier (or add Full Packing & Materials during Step 3: +£250 for 1-Bed, +£350 for 2-Bed, +£450 for 3-Bed) and we supply double-walled boxes, tape, and bubble wrap and pack everything safely. You can also add Furniture Dismantling & Reassembly at £35 per item (up to 15 beds, wardrobes, or tables).",
   },
   {
-    question: "Are there any hidden charges for stairs or waiting for keys?",
+    question: "Can you move specialist heavy items or large 4+ bed properties?",
     answer:
-      "No. Because our quote form captures pickup and drop-off floor levels and lift access upfront, your quote includes stair carry. For house purchases, we also offer clear, transparent key-wait terms agreed before moving day.",
+      "Yes. Uprights, grand pianos, safes, marble tables over 100kg, full lofts/garages, and 4+ bedroom houses or commercial offices trigger a fast Bespoke Survey route in our quote funnel so a senior coordinator verifies access, specialist skates, and lorry allocation before quoting a guaranteed price.",
   },
   {
-    question: "Do you operate on Sundays and Bank Holidays?",
+    question: "Do you offer self-storage or long-term containerised storage?",
     answer:
-      "Yes—Vectoremovals operates 7 days a week from 7:00am to 9:00pm, including Saturdays, Sundays, and UK Bank Holidays.",
+      "No — Vectoremovals specialises purely in direct door-to-door removals, packing, dismantling, and pre-move furniture clearance. Because we don't run warehouse storage contracts, 100% of our crews and Luton fleet are dedicated to moving you straight from A to B in a single trip.",
   },
   {
-    question: "How fast will I receive my quote?",
+    question: "How do weekend, end-of-month, and short-notice rates work?",
     answer:
-      "Once you submit the online quote form, you receive an instant indicative ballpark range on screen plus a reference number (e.g., VR-1042). Our move coordinator will send your confirmed fixed quote within 2 hours during operating hours.",
+      "To keep weekday prices super competitive, high-demand Fridays, Saturdays, and last-day-of-month slots carry a transparent 1.15x peak rate, and short-notice moves within 2–6 days carry a 1.20x urgency rate. Crucially, multipliers are never stacked — only the single higher adjustment ever applies.",
   },
   {
-    question: "Can I cancel or reschedule if my completion date moves?",
+    question: "Do you also clear unwanted furniture before moving day?",
     answer:
-      "We know UK property chains shift unexpectedly. Let us know as early as possible and we will work flexibly to move your booking date or bridge the gap with temporary storage.",
+      "Yes. In Step 3 of the quote builder, you can tick our Pre-Move Furniture Clearance add-on (powered with our sister clearance team) to remove old sofas, mattresses, or unwanted white goods before your moving crew arrives.",
   },
 ];

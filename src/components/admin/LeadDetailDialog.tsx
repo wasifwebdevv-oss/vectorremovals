@@ -26,7 +26,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import { getWhatsAppUrl } from "@/config/brand";
+import { getCustomerWhatsAppUrl } from "@/config/brand";
 import {
   INVENTORY_CATALOG_BY_ID,
   INVENTORY_CATALOG_ITEMS,
@@ -2293,7 +2293,7 @@ export function LeadDetailDialog({
                   {whatsappTemplates.map((tpl) => (
                     <a
                       key={tpl.label}
-                      href={getWhatsAppUrl(tpl.text)}
+                      href={getCustomerWhatsAppUrl(phone || lead.phone, tpl.text)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-lg bg-whatsapp px-3 py-1.5 text-xs font-semibold text-white hover:bg-whatsapp-hover"

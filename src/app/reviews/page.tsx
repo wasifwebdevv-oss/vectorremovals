@@ -6,9 +6,9 @@ import { CUSTOMER_REVIEWS } from "@/data/reviews";
 import { Badge, Card } from "@/components/ui/Card";
 
 export const metadata: Metadata = {
-  title: "Customer Reviews — Rated 5.0★ Across the UK",
+  title: "Customer Reviews — Rated 5.0★ Across Scotland, London & UK",
   description:
-    "Read verified customer stories from homeowners, flat movers, offices, and storage clients across London and the UK.",
+    "Read verified customer reviews from homeowners, flat movers, packing clients, and UK relocations.",
 };
 
 export default function ReviewsPage() {
@@ -37,7 +37,10 @@ export default function ReviewsPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {CUSTOMER_REVIEWS.map((review) => (
-              <Card key={review.id} className="flex flex-col justify-between p-6">
+              <Card
+                key={review.id}
+                className="card-interactive reveal-on-scroll flex flex-col justify-between p-6"
+              >
                 <div>
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span className="font-bold text-brand-orange text-base">
@@ -67,9 +70,9 @@ export default function ReviewsPage() {
           <div className="mt-12 text-center">
             <Link
               href="/quote"
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-7 py-3.5 text-base font-bold text-white hover:bg-brand-orange-hover"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-7 py-3.5 text-base font-bold text-white hover:bg-brand-orange-hover active:scale-[0.98] transition-all"
             >
-              <span>Get Your Free Quote</span>
+              <span>Build Instant Quote</span>
               <ArrowRight className="h-5 w-5" />
             </Link>
           </div>

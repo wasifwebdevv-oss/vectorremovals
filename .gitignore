@@ -12,6 +12,7 @@
 /prisma/*.db-journal
 *.db
 .local-dev-store.json
+.local-dev-store.backup.json
 
 # Environment
 .env

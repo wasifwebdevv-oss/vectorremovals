@@ -337,6 +337,15 @@ export async function ensureDatabaseReady(): Promise<void> {
 }
 
 export async function resetDatabaseTables(): Promise<void> {
+  if (
+    process.env.NODE_ENV === "production" ||
+    process.env.ALLOW_DESTRUCTIVE_DB_RESET !== "true"
+  ) {
+    throw new Error(
+      "Refusing to drop MySQL tables: destructive database reset is disabled to protect live data."
+    );
+  }
+
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is not configured.");
   }

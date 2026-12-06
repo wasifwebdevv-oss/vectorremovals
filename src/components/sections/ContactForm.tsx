@@ -120,10 +120,11 @@ export function ContactForm() {
           </label>
           <Select value={topic} onChange={(e) => setTopic(e.target.value)}>
             <option value="Callback Request">Request a Callback</option>
-            <option value="House Removal">House Removal Enquiry</option>
-            <option value="Storage Solutions">Storage Solutions</option>
-            <option value="Man & Van">Man & Van Booking</option>
-            <option value="Commercial / Office">Office Relocation</option>
+            <option value="House Removal">House Removal (2–4+ Bed)</option>
+            <option value="Studio / 1-Bed Flat">Studio / 1-Bed Flat Move</option>
+            <option value="Packing & Dismantling">Full Packing & Dismantling</option>
+            <option value="Long Distance / Specialist">Long Distance & Heavy Items</option>
+            <option value="Commercial / Office">Office & Pre-Move Clearance</option>
           </Select>
         </div>
       </div>

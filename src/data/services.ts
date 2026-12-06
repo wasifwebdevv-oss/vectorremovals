@@ -1,5 +1,5 @@
 export interface MoveTypeOption {
-  id: "small" | "home" | "long-distance" | "storage";
+  id: "studio-1bed" | "2bed" | "3bed" | "commercial";
   title: string;
   subtitle: string;
   description: string;
@@ -19,7 +19,7 @@ export interface ServiceItem {
 }
 
 export interface VanGuideItem {
-  id: "medium-van" | "lwb-van" | "luton-van" | "multi-van";
+  id: "luton-18" | "maxi-25" | "lorry-35" | "bespoke-4bed";
   name: string;
   idealFor: string;
   capacity: string;
@@ -31,56 +31,56 @@ export interface VanGuideItem {
 
 export const MOVE_TYPE_CARDS: MoveTypeOption[] = [
   {
-    id: "small",
-    title: "Small Move & Man and Van",
-    subtitle: "Studios, 1-bed flats & single items",
+    id: "studio-1bed",
+    title: "Studio & 1-Bed Moves",
+    subtitle: "Studios, flat shares & 1-bed homes",
     description:
-      "Fast, flexible van and driver (or 1–2 helpers) for student moves, flat shares, and furniture collections.",
-    priceFrom: "From £95",
+      "Fast fixed-price moves with 2 trained movers and a 3.5t Luton box van (up to 18 m³) stocked with transit blankets and straps.",
+    priceFrom: "From £465",
     bullets: [
-      "1–2 uniformed movers",
-      "Same-day & weekend slots",
-      "Protective blankets & straps",
+      "2 uniformed movers + 1 Luton 3.5t",
+      "Up to 18 m³ • 20% refundable card hold",
+      "Stair access priced upfront",
     ],
   },
   {
-    id: "home",
-    title: "Full Home Removal",
-    subtitle: "2 to 5+ bedroom houses & flats",
+    id: "2bed",
+    title: "2-Bed Home Removal",
+    subtitle: "2-bedroom flats, terraces & houses",
     description:
-      "Complete door-to-door home removals with Luton vans, tail lifts, optional packing, and furniture assembly.",
-    priceFrom: "From £240",
+      "Complete door-to-door removals up to 25 m³ with Luton / Maxi capacity, optional full packing (+£350), and £35/item dismantling.",
+    priceFrom: "From £785",
     popular: true,
     bullets: [
-      "Full crew + Luton tail-lift van",
-      "Dismantling & reassembly",
-      "Goods in Transit insured",
+      "2–3 crew + Luton / Maxi up to 25 m³",
+      "18% refundable Stripe card hold",
+      "£50,000 Goods in Transit cover",
     ],
   },
   {
-    id: "long-distance",
-    title: "Long Distance UK Move",
-    subtitle: "Nationwide city-to-city relocations",
+    id: "3bed",
+    title: "3-Bed House Removal",
+    subtitle: "Full 3-bedroom family homes",
     description:
-      "Dedicated direct-load vans moving you safely between London, Manchester, Birmingham, Edinburgh, and beyond.",
-    priceFrom: "Fixed Route Quote",
+      "Multi-room capacity up to 35 m³ with a 3-person crew and either two Luton 3.5t vans or a 7.5t tail-lift lorry for single-trip moves.",
+    priceFrom: "From £1,195",
     bullets: [
-      "Dedicated vehicle (no part-load delays)",
-      "GPS-tracked direct delivery",
-      "Guaranteed arrival window",
+      "3 crew + 2 Lutons or 7.5t lorry (35 m³)",
+      "15% refundable card hold at booking",
+      "Optional Full Packing (+£450)",
     ],
   },
   {
-    id: "storage",
-    title: "Storage Solutions",
-    subtitle: "Short-term & long-term containerised storage",
+    id: "commercial",
+    title: "4+ Bed & Office / UK",
+    subtitle: "Large homes, offices & UK >150 mi",
     description:
-      "We collect from your door, store cleanly in our 24/7 CCTV-monitored UK facility, and redeliver when ready.",
-    priceFrom: "From £65/mo",
+      "Bespoke fixed survey quotes for 4+ bed properties, commercial offices, heavy pianos/safes, and UK partner dispatch over 150 miles.",
+    priceFrom: "Bespoke Fixed Quote",
     bullets: [
-      "Zero double-handling pickup",
-      "Clean, dry, CCTV-secured vaults",
-      "Flexible weekly or monthly terms",
+      "Fast video or business move survey",
+      "Heavy piano, safe & marble handling",
+      "Dedicated Nationwide Partner Dispatch",
     ],
   },
 ];
@@ -88,186 +88,154 @@ export const MOVE_TYPE_CARDS: MoveTypeOption[] = [
 export const CORE_SERVICES: ServiceItem[] = [
   {
     slug: "house-removals",
-    title: "House Removals",
+    title: "House Removals (2–4+ Bed)",
     shortDesc:
-      "Stress-free full-property moves with trained crews, protective wraps, and fixed-price quotes.",
+      "Fixed inventory-based home moves with Luton 3.5t & 7.5t fleets, £50,000 transit cover, and transparent floor pricing.",
     fullDesc:
-      "Whether you are moving out of a two-bed terrace or a five-bedroom family home, our uniformed crew handles everything from careful loading and wardrobe cartons to room-by-room placement at your new address.",
+      "Whether moving a 2-bed terrace or a large family home, our room-by-room quote engine calculates exact cubic volume upfront and assigns 2 to 3 uniformed movers with quilted wraps, mattress covers, and ratchet straps.",
     image: "/images/service-home.jpg",
-    quoteType: "home",
+    quoteType: "2bed",
     bullets: [
-      "Floor, banister, and mattress protection included",
-      "Goods in Transit & Public Liability insurance",
-      "Flexible key-wait coverage if completion runs late",
-      "Fixed transparent quote with no hidden stair fees",
+      "From £785 (2-Bed, up to 25 m³) & £1,195 (3-Bed, up to 35 m³)",
+      "4+ bed homes handled via fast video survey",
+      "Stair levels & long-carry captured upfront — no surprises",
+      "Protected by £50,000 Goods in Transit cover",
     ],
   },
   {
     slug: "flat-removals",
-    title: "Flat & Apartment Moves",
+    title: "Studio & 1-Bed Flat Moves",
     shortDesc:
-      "Experienced with tight stairwells, lift bookings, loading bays, and urban parking permits.",
+      "Purpose-built 18 m³ Luton tail-lift moves from £465 with 2 experienced movers who handle stairs and lift bookings smoothly.",
     fullDesc:
-      "Moving out of a city flat requires timing and care. We coordinate around lift restrictions, manage tight hallways without scuffing walls, and choose the right van wheelbase for urban access.",
+      "Instead of squeezing your flat into an undersized short-wheelbase van, every Studio & 1-Bed booking starts with a square-bodied Luton 3.5t van and 2 trained movers so everything loads in one smooth trip.",
     image: "/images/hero-movers.jpg",
-    quoteType: "small",
+    quoteType: "studio-1bed",
     bullets: [
-      "Ground to top-floor stair carry specialists",
-      "Clear guidance on council parking suspensions",
-      "Short-notice & weekend bookings available",
-      "Ideal for 1-bed, 2-bed, and studio flats",
+      "Fixed baseline from £465 including 2 movers + Luton 3.5t",
+      "20% refundable card hold — remaining 80% paid on move day",
+      "Built for tenements, city blocks & narrow staircases",
+      "Instant online quotes across Central Scotland & London",
     ],
   },
   {
-    slug: "storage-solutions",
-    title: "Storage Solutions",
+    slug: "packing-materials",
+    title: "Full Packing & Materials",
     shortDesc:
-      "Door-to-vault collection, 24/7 CCTV-monitored indoor storage, and on-demand redelivery.",
+      "Optional complete packing upgrade (+£250 to +£450) including heavy-duty boxes, bubble wrap, tape, and fragile care.",
     fullDesc:
-      "Between house chains, renovating, or decluttering before a sale? Vectoremovals collects straight from your property, blankets and seals your items into clean wooden containers, and delivers them back whenever you need them.",
-    image: "/images/service-storage.jpg",
-    quoteType: "storage",
-    bullets: [
-      "Clean, climate-stable indoor storage vaults",
-      "24/7 CCTV, intruder alarms & controlled access",
-      "No van rental or self-loading required",
-      "Short-term chain-break or long-term storage",
-    ],
-  },
-  {
-    slug: "office-relocations",
-    title: "Office & Commercial Moves",
-    shortDesc:
-      "Out-of-hours and weekend commercial relocations to keep your business running smoothly.",
-    fullDesc:
-      "Minimise downtime with planned office moves. We safely transport IT workstations, monitors, filing cabinets, boardroom tables, and stock crates across the UK.",
-    image: "/images/hero-movers.jpg",
-    quoteType: "office",
-    bullets: [
-      "Evening & weekend moves to avoid downtime",
-      "Anti-static wrapping for screens & IT gear",
-      "Crate hire and sequential desk labelling",
-      "Full VAT invoices provided for businesses",
-    ],
-  },
-  {
-    slug: "packing-unpacking",
-    title: "Packing & Unpacking",
-    shortDesc:
-      "Full or fragile-only packing using double-walled boxes, kraft paper, and bubble wrap.",
-    fullDesc:
-      "Save days of preparation. Our trained packers arrive with heavy-duty cartons, wardrobe boxes, and acid-free wrapping to safeguard glassware, artwork, mirrors, and kitchenware.",
+      "Save days of preparation by upgrading from Essential Self-Pack to our Full Packing & Materials tier inside Step 3 of the quote builder. Our crew brings double-walled cartons, kraft paper, and protective wrapping for every room.",
     image: "/images/service-packing.jpg",
     quoteType: "packing",
     bullets: [
-      "Full-home or fragile-items-only options",
-      "Double-walled cartons & wardrobe boxes supplied",
-      "Room-by-room inventory labelling",
-      "Optional unpacking & carton removal",
+      "Transparent tier pricing: +£250 (1-Bed), +£350 (2-Bed), +£450 (3-Bed)",
+      "All cartons, wrapping paper & packing tape included",
+      "Dedicated care for glassware, mirrors & electronics",
+      "Room-by-room box labelling for easy unpacking",
     ],
   },
   {
     slug: "furniture-assembly",
-    title: "Furniture Assembly",
+    title: "Furniture Dismantling & Assembly",
     shortDesc:
-      "Careful dismantling and reassembly of beds, wardrobes, dining tables, and modular sofas.",
+      "Clean £35-per-item dismantling and reassembly for ottoman beds, wardrobes, dining tables, and modular sofas.",
     fullDesc:
-      "Large wardrobes and bed frames rarely clear narrow UK staircases in one piece. Our crew brings the right tools to dismantle items cleanly, bag every bolt, and reassemble them in your new room.",
+      "Select exact dismantling quantities (up to 15 items at £35 each) during Step 3 of your quote. Our movers bring full toolkits, bag every bolt by item, protect panels in transit blankets, and reassemble everything in your chosen room.",
     image: "/images/service-home.jpg",
-    quoteType: "home",
+    quoteType: "2bed",
     bullets: [
-      "Ottoman beds, bunk beds & sliding wardrobes",
-      "Hardware bagged & labelled per item",
-      "Protective transit blankets for all panels",
-      "Levelled placement in your chosen room",
+      "Flat £35 per dismantled & reassembled item",
+      "Beds, sliding wardrobes & dining tables covered",
+      "Screws & fittings bagged and labelled individually",
+      "Panels blanket-wrapped before leaving the property",
     ],
   },
   {
-    slug: "long-distance",
-    title: "Long Distance UK Moves",
+    slug: "long-distance-specialist",
+    title: "Long Distance & Specialist Items",
     shortDesc:
-      "Dedicated direct vans connecting every major UK city with guaranteed delivery dates.",
+      "Dedicated UK moves over 150 miles via Nationwide Partner Dispatch plus bespoke video surveys for pianos, safes & marble.",
     fullDesc:
-      "Unlike shared-load couriers where your belongings wait in depots, Vectoremovals assigns a dedicated vehicle and crew directly to your move from collection to UK-wide delivery.",
+      "Moving between Edinburgh, Glasgow, London, Manchester, or anywhere over 150 miles? Or transporting uprights, grand pianos, safes, or marble tables over 100kg? Our engine routes bespoke & long-haul loads directly to senior coordinators for an accurate fixed plan.",
     image: "/images/hero-movers.jpg",
-    quoteType: "long-distance",
+    quoteType: "3bed",
     bullets: [
-      "Direct point-to-point transport across Great Britain",
-      "Live driver ETA updates on moving day",
-      "Overnight secure parking for multi-day routes",
-      "Fixed mileage & fuel included upfront",
+      "Direct dedicated vehicles across England, Scotland & Wales",
+      "Scotland ↔ London long-haul corridor expertise",
+      "Specialist heavy item (>100kg) survey & handling gear",
+      "No mixed part-load depot handoffs",
     ],
   },
   {
-    slug: "waste-clearance",
-    title: "House & Clearance Support",
+    slug: "commercial-and-clearance",
+    title: "Office Moves & Pre-Move Clearance",
     shortDesc:
-      "Licensed clearance of unwanted furniture, garage clutter, and post-move packaging.",
+      "Dedicated commercial office relocations plus optional Pre-Move Furniture Clearance for unwanted sofas, beds & appliances.",
     fullDesc:
-      "Need old sofas, appliances, or leftover moving clutter cleared responsibly before handover? We sort for reuse and licensed UK recycling centres so your property is spotless.",
-    image: "/images/service-storage.jpg",
-    quoteType: "waste",
+      "Keep your business relocation moving on time with bespoke commercial move surveys, or tick Pre-Move Furniture Clearance in Step 3 of any home quote so our sister clearance team removes old furniture before moving day.",
+    image: "/images/hero-movers.jpg",
+    quoteType: "commercial",
     bullets: [
-      "Single bulky items or full garage/loft clear-outs",
-      "Responsible recycling & charity reuse priority",
-      "Ideal for end-of-tenancy handovers",
-      "Same-day add-on to any removal booking",
+      "Bespoke commercial & office relocation quotes",
+      "IT desk, filing & boardroom furniture protection",
+      "Optional Pre-Move Furniture Clearance cross-sell in quote builder",
+      "Licensed responsible disposal & reuse sorting",
     ],
   },
 ];
 
 export const VAN_SIZE_GUIDE: VanGuideItem[] = [
   {
-    id: "medium-van",
-    name: "Medium Van (SWB)",
-    idealFor: "Student moves, 5–15 boxes & single furniture pieces",
-    capacity: "Up to ~6.5 m³ • ~15–20 medium boxes",
-    dimensions: "Load length ~2.8m × Height ~1.6m",
-    rateFrom: "From £95",
+    id: "luton-18",
+    name: "Luton Box Van (3.5t)",
+    idealFor: "Studio & 1-bedroom flats",
+    capacity: "Up to 18 m³ • 2 Uniformed Crew",
+    dimensions: "Tail-lift box body • Single-trip 1-bed capacity",
+    rateFrom: "From £465",
     highlights: [
-      "Easy urban street parking",
-      "Fits a single mattress, desk & boxes",
-      "Driver or Driver + 1 Helper",
+      "20% refundable Stripe card hold",
+      "Fits sofa, bed, white goods & ~35 boxes",
+      "Quilted blankets, straps & £50k cover",
     ],
   },
   {
-    id: "lwb-van",
-    name: "Large Van (LWB)",
-    idealFor: "Studio flats & 1-bedroom apartments",
-    capacity: "Up to ~13 m³ • ~30–40 boxes + appliances",
-    dimensions: "Load length ~4.0m × Height ~1.9m",
-    rateFrom: "From £135",
-    highlights: [
-      "Fits sofa, double bed, wardrobe & white goods",
-      "Fast loading for flat moves",
-      "1 or 2 experienced helpers",
-    ],
-  },
-  {
-    id: "luton-van",
-    name: "Luton Box Van (Tail Lift)",
-    idealFor: "2 to 3-bedroom homes & full office moves",
-    capacity: "Up to ~20 m³ • ~60–80 boxes + furniture",
-    dimensions: "Box body ~4.1m × Width 2.0m × Height 2.1m",
-    rateFrom: "From £220",
+    id: "maxi-25",
+    name: "Luton / Maxi Allocation",
+    idealFor: "2-bedroom flats & terraced houses",
+    capacity: "Up to 25 m³ • 2–3 Uniformed Crew",
+    dimensions: "Extended high-volume Luton / multi-van fit",
+    rateFrom: "From £785",
     popular: true,
     highlights: [
+      "18% refundable Stripe card hold",
       "Hydraulic tail lift for heavy appliances",
-      "Square box shape stacks safely to ceiling",
-      "2–3 uniformed crew + full blankets",
+      "Optional Full Packing upgrade (+£350)",
     ],
   },
   {
-    id: "multi-van",
-    name: "Multi-Van / Full Fleet",
-    idealFor: "4 to 5+ bedroom houses & large offices",
-    capacity: "40+ m³ • Dedicated multi-crew team",
-    dimensions: "2+ Luton vans tailored to your inventory",
-    rateFrom: "Custom Fixed Quote",
+    id: "lorry-35",
+    name: "2× Luton or 7.5t Lorry",
+    idealFor: "3-bedroom family homes",
+    capacity: "Up to 35 m³ • 3 Uniformed Crew",
+    dimensions: "Dual Luton fleet or single 7.5t tail-lift truck",
+    rateFrom: "From £1,195",
     highlights: [
-      "Dedicated move coordinator",
-      "Optional day-before full packing",
-      "Storage vault backup if keys delay",
+      "15% refundable Stripe card hold",
+      "Built for full 3-bed single-trip moves",
+      "Optional Full Packing (+£450) & dismantling",
+    ],
+  },
+  {
+    id: "bespoke-4bed",
+    name: "7.5t Lorry / Multi-Vehicle",
+    idealFor: "4+ bedroom houses, lofts & offices",
+    capacity: "35+ m³ • Dedicated Coordinator",
+    dimensions: "Custom fleet tailored via video or site survey",
+    rateFrom: "Bespoke Quote",
+    highlights: [
+      "Dedicated senior move coordinator",
+      "Pianos, safes & >100kg items supported",
+      "Nationwide UK >150 mile partner dispatch",
     ],
   },
 ];

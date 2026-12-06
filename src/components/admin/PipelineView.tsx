@@ -11,7 +11,7 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { getWhatsAppUrl } from "@/config/brand";
+import { getCustomerWhatsAppUrl } from "@/config/brand";
 import { Badge, Card } from "@/components/ui/Card";
 import { Input, Select } from "@/components/ui/FormControls";
 import {
@@ -523,12 +523,13 @@ export function PipelineView({
                               <Phone className="h-3.5 w-3.5" />
                             </a>
                             <a
-                              href={getWhatsAppUrl(
+                              href={getCustomerWhatsAppUrl(
+                                lead.phone,
                                 `Hi ${lead.fullName}, regarding your Vectoremovals move (${lead.referenceCode}).`
                               )}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title="WhatsApp Customer"
+                              title={`WhatsApp ${lead.phone}`}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-emerald-700 hover:bg-emerald-50"
                             >
                               <MessageCircle className="h-3.5 w-3.5" />

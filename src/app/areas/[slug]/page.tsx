@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, MapPin } from "lucide-react";
 import { getAreaBySlug, UK_AREAS } from "@/data/areas";
 import { Badge, Card } from "@/components/ui/Card";
 import { QuoteForm } from "@/components/quote/QuoteForm";
+import { isQuoteTestModeEnabledServer } from "@/server/config/runtimeFlags";
 
 export function generateStaticParams() {
   return UK_AREAS.map((area) => ({ slug: area.slug }));
@@ -21,7 +22,7 @@ export async function generateMetadata({
   if (!area) return { title: "UK Area Not Found" };
 
   return {
-    title: `${area.name} Removals, Man & Van & Storage`,
+    title: `${area.name} House Removals, Packing & Fixed Quotes`,
     description: area.intro,
   };
 }
@@ -34,6 +35,7 @@ export default async function AreaDetailPage({
   const { slug } = await params;
   const area = getAreaBySlug(slug);
   if (!area) notFound();
+  const initialTestModeEnabled = isQuoteTestModeEnabledServer();
 
   return (
     <>
@@ -106,7 +108,7 @@ export default async function AreaDetailPage({
             Get a Free {area.name} Removal Quote
           </h2>
           <Suspense fallback={<div className="p-8 text-center">Loading form…</div>}>
-            <QuoteForm />
+            <QuoteForm initialTestModeEnabled={initialTestModeEnabled} />
           </Suspense>
         </div>
       </section>

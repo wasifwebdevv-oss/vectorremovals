@@ -31,8 +31,8 @@ export default function PrivacyPolicyPage() {
               1. Information We Collect
             </h2>
             <p>
-              When you request a moving or storage quote, contact us, or request
-              a callback, we collect your name, phone number, email address,
+              When you request a moving quote, contact us, or request a
+              callback, we collect your name, phone number, email address,
               pickup/destination addresses and postcodes, preferred moving
               dates, inventory notes, and technical campaign attribution (such
               as referral source or advertising click identifiers when you
@@ -45,9 +45,9 @@ export default function PrivacyPolicyPage() {
               2. How We Use Your Data
             </h2>
             <p>
-              We use your information to prepare and deliver accurate removal or
-              storage quotes, schedule crews and vehicles, communicate updates
-              about your booking, and measure the effectiveness of our online
+              We use your information to prepare and deliver accurate removal
+              quotes, schedule crews and vehicles, communicate updates about
+              your booking, and measure the effectiveness of our online
               advertising where consent has been granted. We never sell your
               personal data to third-party brokers.
             </p>

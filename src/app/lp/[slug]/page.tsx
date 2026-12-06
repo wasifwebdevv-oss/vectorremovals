@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { CheckCircle2, MessageCircle, ShieldCheck, Star } from "lucide-react";
 import { getLandingPageBySlug, LANDING_PAGES } from "@/data/landing-pages";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import { Badge, Card } from "@/components/ui/Card";
 import { QuoteForm } from "@/components/quote/QuoteForm";
 import { TrustStrip } from "@/components/sections/TrustStrip";
+import { isQuoteTestModeEnabledServer } from "@/server/config/runtimeFlags";
 
 export function generateStaticParams() {
   return LANDING_PAGES.map((lp) => ({ slug: lp.slug }));
@@ -18,6 +19,9 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  if (slug === "storage") {
+    return { title: "UK Removal Services" };
+  }
   const lp = getLandingPageBySlug(slug);
   if (!lp) return { title: "Landing Page Not Found" };
 
@@ -33,6 +37,9 @@ export default async function CampaignLandingPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (slug === "storage") {
+    redirect("/services");
+  }
   const lp = getLandingPageBySlug(slug);
   if (!lp) notFound();
 
@@ -65,9 +72,9 @@ export default async function CampaignLandingPage({
             <div className="mt-7 flex flex-wrap gap-3">
               <a
                 href="#lp-quote-form"
-                className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-6 py-3.5 text-sm font-bold text-white hover:bg-brand-orange-hover"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-6 py-3.5 text-sm font-bold text-white hover:bg-brand-orange-hover active:scale-[0.98] transition-all"
               >
-                <span>Get Instant Guide Price</span>
+                <span>Build Instant Quote</span>
               </a>
               <a
                 href={getWhatsAppUrl()}
@@ -113,6 +120,7 @@ export default async function CampaignLandingPage({
             <QuoteForm
               defaultMoveType={lp.defaultMoveType}
               defaultVanSize={lp.defaultVanSize}
+              initialTestModeEnabled={isQuoteTestModeEnabledServer()}
             />
           </Suspense>
         </div>

@@ -19,9 +19,9 @@ export function Footer() {
               <BrandLogo variant="dark" size="lg" />
             </Link>
             <p className="text-sm leading-relaxed text-slate-300">
-              Professional UK house removals, flat moves, man and van,
-              packing, and door-to-vault storage solutions across London and
-              nationwide.
+              Instant fixed-price house removals, flat moves, full packing,
+              furniture assembly, and nationwide UK dispatch backed by £50,000
+              Goods in Transit insurance.
             </p>
             <div className="space-y-2 pt-1 text-sm">
               <a
@@ -102,33 +102,33 @@ export function Footer() {
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
-                <Link href="/quote?type=home" className="hover:text-brand-orange transition-colors">
-                  House Removals
+                <Link href="/quote?type=studio-1bed" className="hover:text-brand-orange transition-colors">
+                  Studio & 1-Bed Moves (From £465)
                 </Link>
               </li>
               <li>
-                <Link href="/quote?type=small" className="hover:text-brand-orange transition-colors">
-                  Man & Van / Flat Moves
+                <Link href="/quote?type=2bed" className="hover:text-brand-orange transition-colors">
+                  2-Bed Home Removals (From £785)
                 </Link>
               </li>
               <li>
-                <Link href="/storage" className="hover:text-brand-orange transition-colors">
-                  Storage Solutions
-                </Link>
-              </li>
-              <li>
-                <Link href="/quote?type=long-distance" className="hover:text-brand-orange transition-colors">
-                  Long Distance UK Moves
-                </Link>
-              </li>
-              <li>
-                <Link href="/quote?type=office" className="hover:text-brand-orange transition-colors">
-                  Office Relocations
+                <Link href="/quote?type=3bed" className="hover:text-brand-orange transition-colors">
+                  3-Bed House Removals (From £1,195)
                 </Link>
               </li>
               <li>
                 <Link href="/quote?type=packing" className="hover:text-brand-orange transition-colors">
-                  Packing & Unpacking
+                  Full Packing & Dismantling
+                </Link>
+              </li>
+              <li>
+                <Link href="/quote?type=commercial" className="hover:text-brand-orange transition-colors">
+                  4+ Bed & Commercial Moves
+                </Link>
+              </li>
+              <li>
+                <Link href="/areas/nationwide" className="hover:text-brand-orange transition-colors">
+                  Long Distance & Partner UK
                 </Link>
               </li>
               <li>
@@ -186,7 +186,7 @@ export function Footer() {
           <p>
             © {year} {BRAND.legalName}. All rights reserved.
           </p>
-          <p>{BRAND.tagline} • London & Nationwide UK</p>
+          <p>{BRAND.tagline} • {BRAND.serviceCoverage}</p>
         </div>
       </div>
     </footer>

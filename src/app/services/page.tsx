@@ -6,9 +6,9 @@ import { Badge, Card } from "@/components/ui/Card";
 import { VanGuideSection } from "@/components/sections/VanGuideSection";
 
 export const metadata: Metadata = {
-  title: "UK Removals, Packing & Storage Services",
+  title: "UK Removals, Packing & Furniture Assembly Services",
   description:
-    "House removals, flat moves, door-to-vault storage solutions, office relocations, packing, and furniture assembly across London and nationwide UK.",
+    "Fixed inventory-based house removals, studio & 1-bed Luton moves (from £465), full packing, £35/item dismantling, and nationwide UK dispatch backed by £50,000 Goods in Transit cover.",
 };
 
 export default function ServicesPage() {
@@ -16,13 +16,14 @@ export default function ServicesPage() {
     <>
       <section className="bg-brand-purple py-16 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Badge variant="orange">Moving • Storage • Solutions</Badge>
+          <Badge variant="orange">Fixed Inventory Removals • UK-Wide</Badge>
           <h1 className="mt-4 font-heading text-4xl font-extrabold tracking-tight sm:text-5xl">
-            Our UK Moving & Storage Services
+            Our UK Moving & Packing Services
           </h1>
           <p className="mt-4 max-w-2xl text-base sm:text-lg text-slate-200">
-            Every move is backed by Goods in Transit insurance, protective
-            equipment, and a friendly uniformed crew.
+            Every booking runs on Luton 3.5t or 7.5t fleets backed by £50,000
+            Goods in Transit insurance, protective blankets, and fixed pricing
+            calculated upfront from your inventory.
           </p>
         </div>
       </section>
@@ -32,7 +33,7 @@ export default function ServicesPage() {
           {CORE_SERVICES.map((service, index) => (
             <Card
               key={service.slug}
-              className="overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+              className="card-interactive reveal-on-scroll overflow-hidden grid grid-cols-1 lg:grid-cols-12"
             >
               <div
                 className={`lg:col-span-5 ${
@@ -69,19 +70,11 @@ export default function ServicesPage() {
                 <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap gap-3">
                   <Link
                     href={`/quote?type=${service.quoteType}`}
-                    className="inline-flex items-center gap-2 rounded-lg bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-orange-hover"
+                    className="inline-flex items-center gap-2 rounded-lg bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-orange-hover active:scale-[0.98] transition-all"
                   >
-                    <span>Get Quote for {service.title}</span>
+                    <span>Quote {service.title}</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                  {service.slug === "storage-solutions" && (
-                    <Link
-                      href="/storage"
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                    >
-                      <span>View Storage Guide</span>
-                    </Link>
-                  )}
                 </div>
               </div>
             </Card>

@@ -12,14 +12,16 @@ import {
   Lock,
   LogOut,
   Mail,
+  Menu,
   MessageCircle,
   Phone,
   Plus,
   RefreshCw,
   Send,
   Settings,
+  X,
 } from "lucide-react";
-import { BRAND, getWhatsAppUrl } from "@/config/brand";
+import { BRAND, getCustomerWhatsAppUrl } from "@/config/brand";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Badge, Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -119,6 +121,16 @@ export default function AdminLeadsPage() {
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [syncingReplies, setSyncingReplies] = useState(false);
   const [replySyncMsg, setReplySyncMsg] = useState("");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileNavOpen]);
 
   const fetchTemplates = useCallback(async () => {
     const res = await fetch("/api/admin/marketing/templates", {
@@ -439,13 +451,168 @@ export default function AdminLeadsPage() {
 
   const meta = SECTION_META[activeSection];
 
+  const renderNavItems = (closeDrawer?: () => void) =>
+    navItems.map((item) => {
+      const Icon = item.icon;
+      const active = activeSection === item.id;
+      return (
+        <button
+          key={item.id}
+          type="button"
+          aria-current={active ? "page" : undefined}
+          onClick={() => {
+            setActiveSection(item.id);
+            closeDrawer?.();
+          }}
+          className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+            active
+              ? "bg-brand-orange text-white shadow-xs"
+              : "text-slate-300 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          <span className="inline-flex items-center gap-2.5 truncate">
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="truncate">{item.label}</span>
+          </span>
+          {item.badge !== undefined && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
+                active
+                  ? "bg-white/25 text-white"
+                  : "bg-white/10 text-slate-200"
+              }`}
+            >
+              {item.badge}
+            </span>
+          )}
+        </button>
+      );
+    });
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
-      {/* Left Sidebar Navigation */}
-      <aside className="bg-brand-purple text-white lg:w-64 shrink-0 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10">
-        <div className="p-4 space-y-5">
-          <div className="space-y-2 px-1">
-            <BrandLogo variant="dark" />
+      {/* Mobile/Tablet Sticky Top Bar */}
+      <div className="lg:hidden sticky top-0 z-40 bg-brand-purple text-white border-b border-white/10 px-3 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+            aria-label={mobileNavOpen ? "Close admin menu" : "Open admin menu"}
+            aria-expanded={mobileNavOpen}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 transition"
+          >
+            {mobileNavOpen ? (
+              <X className="h-4 w-4" />
+            ) : (
+              <Menu className="h-4 w-4" />
+            )}
+          </button>
+          <BrandLogo variant="dark" size="sm" showTagline={false} />
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setManualModalOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg bg-brand-orange px-2.5 py-1.5 text-xs font-bold text-white hover:bg-brand-orange-hover transition"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Quote</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Log Out"
+            title="Log Out"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white transition"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Slide-Over Navigation Drawer */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin Navigation Drawer"
+        >
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-brand-purple text-white shadow-2xl flex flex-col justify-between overflow-y-auto border-r border-white/10">
+            <div>
+              <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2">
+                <BrandLogo
+                  variant="dark"
+                  size="sm"
+                  subtitle="Admin CRM"
+                  className="max-w-full"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close admin menu"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {storageMode === "local-dev-json" && (
+                <div className="px-4 pt-3">
+                  <span className="inline-block rounded bg-amber-400/20 border border-amber-300/30 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                    Local Test Mode
+                  </span>
+                </div>
+              )}
+              <nav aria-label="Mobile Admin Navigation" className="px-3 py-4 space-y-1">
+                {renderNavItems(() => setMobileNavOpen(false))}
+              </nav>
+            </div>
+
+            <div className="p-4 border-t border-white/10 shrink-0 space-y-2 text-xs text-slate-300">
+              {stats && (
+                <div className="flex justify-between">
+                  <span>Booked Moves</span>
+                  <strong className="text-white">{stats.bookedQuotes}</strong>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1">
+                <Link
+                  href="/"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="inline-flex items-center gap-1 hover:text-white"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Live Site</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1 hover:text-brand-orange"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Log Out</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Pinned Desktop Sidebar Navigation */}
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:w-64 xl:w-[272px] shrink-0 flex-col justify-between bg-brand-purple text-white border-r border-white/10 overflow-y-auto">
+        <div className="flex-1 flex flex-col min-h-0">
+          <div className="p-4 border-b border-white/10 space-y-2 shrink-0">
+            <BrandLogo
+              variant="dark"
+              size="sm"
+              subtitle="Admin CRM"
+              className="max-w-full"
+            />
             {storageMode === "local-dev-json" && (
               <div>
                 <span className="inline-block rounded bg-amber-400/20 border border-amber-300/30 px-2 py-0.5 text-[10px] font-bold text-amber-200">
@@ -455,43 +622,15 @@ export default function AdminLeadsPage() {
             )}
           </div>
 
-          <nav aria-label="Admin Navigation" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveSection(item.id)}
-                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
-                    active
-                      ? "bg-brand-orange text-white shadow-xs"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2.5 truncate">
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                        active
-                          ? "bg-white/25 text-white"
-                          : "bg-white/10 text-slate-200"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          <nav
+            aria-label="Admin Navigation"
+            className="flex-1 overflow-y-auto px-3 py-4 space-y-1"
+          >
+            {renderNavItems()}
           </nav>
         </div>
 
-        <div className="hidden lg:block p-4 border-t border-white/10 space-y-2 text-xs text-slate-300">
+        <div className="p-4 border-t border-white/10 shrink-0 space-y-2 text-xs text-slate-300">
           {stats && (
             <div className="flex justify-between">
               <span>Booked Moves</span>
@@ -520,8 +659,8 @@ export default function AdminLeadsPage() {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Slim Header */}
-        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        {/* Sticky Action Header */}
+        <header className="sticky top-[52px] lg:top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-heading text-lg sm:text-xl font-bold text-brand-purple">
               {meta.title}
@@ -550,6 +689,7 @@ export default function AdminLeadsPage() {
             <Button
               type="button"
               size="sm"
+              className="hidden lg:inline-flex"
               onClick={() => setManualModalOpen(true)}
             >
               <Plus className="h-4 w-4" />
@@ -570,14 +710,6 @@ export default function AdminLeadsPage() {
               />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label="Log Out"
-              className="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
           </div>
         </header>
 
@@ -658,7 +790,8 @@ export default function AdminLeadsPage() {
                         <span>Call</span>
                       </a>
                       <a
-                        href={getWhatsAppUrl(
+                        href={getCustomerWhatsAppUrl(
+                          cb.phone,
                           `Hi ${cb.name}, thanks for contacting ${BRAND.name} about ${cb.topic}.`
                         )}
                         target="_blank"

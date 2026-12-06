@@ -3,23 +3,23 @@ import { CalendarCheck, PoundSterling, ShieldCheck, Users } from "lucide-react";
 const PILLARS = [
   {
     icon: ShieldCheck,
-    title: "Fully Insured Transit & Storage",
-    desc: "Goods in Transit & Public Liability cover as standard",
+    title: "£50,000 Transit Insurance",
+    desc: "Goods in Transit & Public Liability cover included as standard",
   },
   {
     icon: PoundSterling,
-    title: "Transparent Fixed Quotes",
-    desc: "Upfront UK pricing with zero hidden stair fees",
+    title: "Instant Fixed Inventory Pricing",
+    desc: "Calculated from rooms & stairs — 15%–20% refundable Stripe hold",
   },
   {
     icon: CalendarCheck,
     title: "Available 7 Days a Week",
-    desc: "Weekend, evening & short-notice slots available",
+    desc: "Morning & afternoon slots across Scotland, London & UK routes",
   },
   {
     icon: Users,
-    title: "Uniformed Trained Crew",
-    desc: "Careful handling, blankets, straps & tools included",
+    title: "Uniformed Crew & Tail-Lift Fleet",
+    desc: "Luton 3.5t & 7.5t trucks stocked with blankets, straps & tools",
   },
 ];
 

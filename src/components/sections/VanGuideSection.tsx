@@ -13,8 +13,8 @@ export function VanGuideSection() {
             Not Sure Which Van Size You Need?
           </h2>
           <p className="mt-3 text-base text-slate-600">
-            Compare our UK fleet capacities and indicative guide rates, then
-            select the right van in one click.
+            Compare our Luton 3.5t, Maxi, and 7.5t lorry capacities and starting
+            prices, then jump straight into your inventory quote.
           </p>
         </div>
 
@@ -22,7 +22,7 @@ export function VanGuideSection() {
           {VAN_SIZE_GUIDE.map((van) => (
             <Card
               key={van.id}
-              className={`relative flex flex-col justify-between p-6 transition hover:shadow-elevated ${
+              className={`card-interactive reveal-on-scroll relative flex flex-col justify-between p-6 ${
                 van.popular
                   ? "border-2 border-brand-orange ring-1 ring-brand-orange/20"
                   : ""
@@ -71,10 +71,10 @@ export function VanGuideSection() {
 
               <div className="mt-6 pt-4 border-t border-slate-100">
                 <Link
-                  href={`/quote?van=${van.id}`}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-purple px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-purple-light transition-colors"
+                  href={`/quote?type=${van.id === "luton-18" ? "studio-1bed" : van.id === "maxi-25" ? "2bed" : van.id === "lorry-35" ? "3bed" : "4bed-plus"}`}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-purple px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-purple-light active:scale-[0.98] transition-all"
                 >
-                  <span>Select This Van</span>
+                  <span>Build Quote For This Size</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>

@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/Card";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",
-  description: `Standard UK removals and storage terms and conditions for ${BRAND.name}.`,
+  description: `Standard UK removals terms and conditions for ${BRAND.name}.`,
 };
 
 export default function TermsPage() {
@@ -20,20 +20,24 @@ export default function TermsPage() {
               Terms & Conditions
             </h1>
             <p className="mt-2 text-xs text-slate-500">
-              {BRAND.legalName} — Template UK removals & storage terms for
-              review prior to live trading.
+              {BRAND.legalName} — UK Removals, Packing & Dispatch Terms
             </p>
           </div>
 
           <section className="space-y-2">
             <h2 className="font-heading text-lg font-bold text-slate-900">
-              1. Indicative Estimates vs Confirmed Quotes
+              1. Instant Inventory Quotes & Bespoke Surveys
             </h2>
             <p>
-              Any instant ballpark range displayed online is an indicative guide
-              based on selected van size, crew count, and access details. A
-              binding fixed or hourly quotation is confirmed in writing by our
-              team once addresses, inventory, and access are reviewed.
+              Standard local and regional moves priced through our online
+              inventory builder receive a fixed quote based on declared items,
+              access levels, and selected add-ons (packing, dismantling, or
+              clearance). 4+ bedroom properties, specialist heavy items
+              (&gt;100kg), or nationwide routes over 150 miles are finalised via
+              coordinator review. A 15%–20% refundable Stripe card
+              pre-authorisation hold reserves your booking slot (£0 charged if
+              a crew is unavailable), with the remaining 80%–85% due on move
+              day.
             </p>
           </section>
 
@@ -51,13 +55,13 @@ export default function TermsPage() {
 
           <section className="space-y-2">
             <h2 className="font-heading text-lg font-bold text-slate-900">
-              3. Transit & Storage Cover
+              3. Goods in Transit & Public Liability Cover
             </h2>
             <p>
-              Items packed and loaded by our crew are covered under our Goods in
-              Transit and Public Liability policies subject to standard UK
-              exclusions for undeclared high-value items, hazardous goods, or
-              poorly packed owner-packed cartons.
+              Belongings carried by our crew are protected under our £50,000
+              Goods in Transit and Public Liability policies subject to standard
+              UK terms regarding undeclared high-value items, hazardous goods,
+              or owner-packed fragile cartons.
             </p>
           </section>
 
@@ -66,9 +70,9 @@ export default function TermsPage() {
               4. Rescheduling & Cancellations
             </h2>
             <p>
-              We understand property completion dates can shift. Contact us as
-              soon as possible on {BRAND.phoneDisplay} or {BRAND.email} to
-              reschedule your slot or arrange interim storage.
+              We understand completion dates can shift. Contact us as soon as
+              possible on {BRAND.phoneDisplay} or {BRAND.email} to reschedule
+              your moving slot or update your crew allocation.
             </p>
           </section>
         </Card>

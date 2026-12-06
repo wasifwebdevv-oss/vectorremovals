@@ -82,9 +82,12 @@ const STEPS = [
 
 function mapInitialSubtype(typeParam: string | null): string {
   if (!typeParam) return "2-bed-house";
-  if (typeParam === "small") return "1-bed-flat";
-  if (typeParam === "home") return "2-bed-house";
-  if (typeParam === "office") return "commercial";
+  if (typeParam === "studio-1bed" || typeParam === "small") return "1-bed-flat";
+  if (typeParam === "2bed" || typeParam === "home") return "2-bed-house";
+  if (typeParam === "3bed") return "3-bed-house";
+  if (typeParam === "4bed-plus") return "4-bed-plus";
+  if (typeParam === "commercial" || typeParam === "office") return "commercial";
+  if (typeParam === "packing") return "2-bed-house";
   return "2-bed-house";
 }
 

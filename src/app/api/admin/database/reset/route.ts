@@ -12,6 +12,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
+  const allowDestructiveReset =
+    process.env.ALLOW_DESTRUCTIVE_DB_RESET === "true";
+  const isLocalJson = isLocalDevJsonStoreEnabled();
+
+  if (
+    process.env.NODE_ENV === "production" ||
+    (!isLocalJson && !allowDestructiveReset)
+  ) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "Database reset is disabled on live MySQL / production to protect customer data.",
+      },
+      { status: 403 }
+    );
+  }
+
   let body: { confirm?: string } = {};
   try {
     body = (await request.json()) as { confirm?: string };

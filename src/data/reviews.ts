@@ -32,12 +32,12 @@ export const CUSTOMER_REVIEWS: ReviewItem[] = [
   {
     id: "rev-3",
     author: "Priya N.",
-    location: "Reading → London Storage",
-    moveType: "Removals + 6 Weeks Storage",
+    location: "Edinburgh → Glasgow",
+    moveType: "2-Bed Flat + Packing",
     rating: 5,
     date: "September 2026",
     quote:
-      "We had a six-week gap between selling and getting our new keys. Having Vectoremovals collect everything, store it cleanly, and deliver it straight into our new rooms saved us renting vans twice.",
+      "We added Full Packing & Materials in the online quote builder and the crew wrapped our entire kitchen and wardrobes effortlessly. One Luton van, fixed price locked upfront, and finished right on schedule.",
   },
   {
     id: "rev-4",

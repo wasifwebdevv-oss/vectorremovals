@@ -11,3 +11,4 @@
 
 ## Database & Runtime Schema Sync
 - Whenever modifying `prisma/schema.prisma`, update `MYSQL_DDL_STATEMENTS` in `src/server/db/prisma.ts` to match so fresh Hostinger MySQL databases auto-initialize cleanly via `ensureDatabaseReady()`.
+- **Never wipe admin/customer data during QA or deploys:** `/api/admin/database/reset` is locked off in production/MySQL. Local QA scripts must snapshot and restore `.local-dev-store.json` rather than calling `/api/admin/database/reset`.

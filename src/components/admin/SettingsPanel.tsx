@@ -13,8 +13,10 @@ import {
   Save,
   Send,
   Server,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { BRAND } from "@/config/brand";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/FormControls";
@@ -52,7 +54,7 @@ export function SettingsPanel({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
 
-  const [testEmailTo, setTestEmailTo] = useState("info@vectoremovals.co.uk");
+  const [testEmailTo, setTestEmailTo] = useState<string>(BRAND.email);
   const [sendingTest, setSendingTest] = useState(false);
   const [syncingInbox, setSyncingInbox] = useState(false);
   const [emailStatusMsg, setEmailStatusMsg] = useState("");
@@ -433,28 +435,44 @@ export function SettingsPanel({
             </div>
           </Card>
 
-          <Card className="p-6 border-red-200 bg-red-50/60 space-y-3">
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
-              <div>
-                <h2 className="font-heading text-sm font-bold text-red-900">
-                  Danger Zone: Reset All Data
-                </h2>
-                <p className="mt-1 text-xs text-red-800">
-                  Removes all test quotes, callbacks, message logs, discount codes, and custom settings and rebuilds clean tables.
-                </p>
+          {systemStatus?.storageMode === "local-dev-json" ? (
+            <Card className="p-6 border-red-200 bg-red-50/60 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
+                <div>
+                  <h2 className="font-heading text-sm font-bold text-red-900">
+                    Danger Zone: Reset Local Test Data
+                  </h2>
+                  <p className="mt-1 text-xs text-red-800">
+                    Clears local dev test storage (.local-dev-store.json) only and saves a .local-dev-store.backup.json copy before resetting.
+                  </p>
+                </div>
               </div>
-            </div>
-            <button
-              type="button"
-              disabled={resettingDb}
-              onClick={() => void onResetDatabase()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>{resettingDb ? "Rebuilding…" : "Reset & Rebuild All Data"}</span>
-            </button>
-          </Card>
+              <button
+                type="button"
+                disabled={resettingDb}
+                onClick={() => void onResetDatabase()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{resettingDb ? "Rebuilding…" : "Reset Local Test Data"}</span>
+              </button>
+            </Card>
+          ) : (
+            <Card className="p-6 border-emerald-200 bg-emerald-50/70 space-y-2">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="h-5 w-5 text-emerald-700 shrink-0" />
+                <div>
+                  <h2 className="font-heading text-sm font-bold text-emerald-900">
+                    Live Data Protection Active
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-emerald-800">
+                    Destructive database resets are disabled on live MySQL. Code deployments only apply non-destructive additive schema updates so real customer quotes, callbacks, emails, and settings are never wiped.
+                  </p>
+                </div>
+              </div>
+            </Card>
+          )}
         </div>
       </div>
     </div>

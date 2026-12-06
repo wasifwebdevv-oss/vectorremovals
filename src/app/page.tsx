@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clock,
+  Globe,
   Home,
   MapPin,
   MessageCircle,
@@ -17,7 +18,6 @@ import {
   Sparkles,
   Star,
   Truck,
-  Warehouse,
   Wrench,
 } from "lucide-react";
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
@@ -28,11 +28,10 @@ import { Badge, Card } from "@/components/ui/Card";
 import { TrustStrip } from "@/components/sections/TrustStrip";
 import { VanGuideSection } from "@/components/sections/VanGuideSection";
 import { QuoteForm } from "@/components/quote/QuoteForm";
+import { isQuoteTestModeEnabledServer } from "@/server/config/runtimeFlags";
 
 const SERVICE_ICONS = [
   Home,
-  Building2,
-  Warehouse,
   Building2,
   Box,
   Wrench,
@@ -43,37 +42,39 @@ const SERVICE_ICONS = [
 const WHY_US = [
   {
     icon: Clock,
-    title: "Reliable & Punctual",
-    desc: "We confirm your arrival window ahead of time and send live ETA updates on moving day.",
+    title: "Instant Inventory Quote",
+    desc: "Build your room list in minutes for exact cubic capacity (m³), crew count, and guaranteed pricing upfront.",
   },
   {
     icon: ShieldCheck,
-    title: "Careful Handling",
-    desc: "Quilted transit blankets, mattress bags, floor runners, and ratchet straps on every van.",
+    title: "£50,000 Transit Protection",
+    desc: "Every move carries £50,000 Goods in Transit & Public Liability cover plus padded blankets, mattress bags & straps.",
   },
   {
     icon: PoundSterling,
-    title: "Transparent Fixed Quotes",
-    desc: "We capture floors, lifts, and items upfront—so there are zero surprise stair fees.",
+    title: "15%–20% Refundable Hold",
+    desc: "Reserve your slot via a refundable Stripe card pre-authorisation (£0 fee if unavailable). Remaining balance paid on move day.",
   },
   {
-    icon: Warehouse,
-    title: "Door-to-Vault Storage",
-    desc: "Need breathing room between keys? We collect, store in CCTV vaults, and redeliver.",
+    icon: Wrench,
+    title: "Packing & £35 Dismantling",
+    desc: "Upgrade to Full Packing & Materials (+£250–£450) or add furniture dismantling & reassembly at £35 per item.",
   },
   {
-    icon: CalendarCheck,
-    title: "7-Day UK Coverage",
-    desc: "Morning, afternoon, evening, weekend, and Bank Holiday moves across Great Britain.",
+    icon: Globe,
+    title: "Scotland, London & Partner UK",
+    desc: "Instant fixed booking in Central Belt Scotland (EH, G, FK, KY) & Greater London, plus UK-wide partner dispatch >150 miles.",
   },
   {
     icon: Award,
-    title: "Insured & Accountable",
-    desc: "Full Goods in Transit and Public Liability protection for complete peace of mind.",
+    title: "Honest Zero-Stack Rates",
+    desc: "Clear 1.15x peak & 1.20x short-notice rates that never stack together, plus bespoke surveys for pianos, safes & 4+ bed homes.",
   },
 ];
 
 export default function HomePage() {
+  const initialTestModeEnabled = isQuoteTestModeEnabledServer();
+
   return (
     <>
       {/* 1. HERO SECTION */}
@@ -92,45 +93,45 @@ export default function HomePage() {
           <div className="max-w-2xl">
             <Badge variant="orange" className="mb-5 px-3.5 py-1.5 text-xs">
               <Star className="h-3.5 w-3.5 fill-white" />
-              <span>5.0 Rated UK Removals & Storage</span>
+              <span>5.0 Rated UK Removals • £50,000 Transit Cover</span>
             </Badge>
 
             <h1 className="font-heading text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.1]">
-              Stress-Free UK Removals, Man & Van &{" "}
-              <span className="text-brand-orange">Storage Solutions</span>
+              Fixed-Price UK Removals, Packing &{" "}
+              <span className="text-brand-orange">Fleet Dispatch</span>
             </h1>
 
             <p className="mt-5 text-base sm:text-lg leading-relaxed text-slate-200">
-              Reliable house removals, flat moves, office relocations, packing,
-              furniture assembly, and secure containerised storage across London
-              and the UK.
+              Calculate an instant fixed price from your room-by-room inventory
+              across Central Belt Scotland, Greater London, and Nationwide UK —
+              with Luton 3.5t & 7.5t crews, packing, and furniture dismantling.
             </p>
 
             <div className="mt-8 flex flex-col sm:flex-row gap-3.5">
               <Link
                 href="/quote"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-orange px-7 py-4 text-base font-bold text-white shadow-lg hover:bg-brand-orange-hover transition-colors"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-orange px-7 py-4 text-base font-bold text-white shadow-lg hover:bg-brand-orange-hover active:scale-[0.98] transition-all"
               >
-                <span>Get Free Quote</span>
+                <span>Build Instant Quote</span>
                 <ArrowRight className="h-5 w-5" />
               </Link>
               <a
                 href={getWhatsAppUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/15 px-7 py-4 text-base font-bold text-white backdrop-blur-sm hover:bg-white/25 transition-colors"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/15 px-7 py-4 text-base font-bold text-white backdrop-blur-sm hover:bg-white/25 active:scale-[0.98] transition-all"
               >
                 <MessageCircle className="h-5 w-5 text-whatsapp" />
-                <span>WhatsApp Fast Quote</span>
+                <span>WhatsApp Photos</span>
               </a>
             </div>
 
             <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 text-sm text-slate-100">
               {[
-                "Reply Within 2 Hours",
-                "Fixed Transparent Prices",
-                "Careful Insured Crew",
-                "Nationwide UK Coverage",
+                "Instant Online Quotes (From £465)",
+                "15%–20% Refundable Card Hold",
+                "£50,000 Goods in Transit",
+                "Scotland, London & UK Partner Dispatch",
               ].map((item) => (
                 <span key={item} className="inline-flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-brand-orange shrink-0" />
@@ -150,11 +151,11 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="font-heading text-3xl font-bold tracking-tight text-brand-purple sm:text-4xl">
-              Choose Your Move or Storage Plan
+              Choose Your Move Size & Fixed Tier
             </h2>
             <p className="mt-3 text-base text-slate-600">
-              Select the option that matches your move—your quote form will
-              pre-select automatically.
+              Pick the property size closest to yours — the quote calculator
+              pre-selects your Luton fleet capacity automatically.
             </p>
           </div>
 
@@ -162,7 +163,7 @@ export default function HomePage() {
             {MOVE_TYPE_CARDS.map((card) => (
               <Card
                 key={card.id}
-                className={`relative flex flex-col justify-between p-6 transition hover:-translate-y-0.5 hover:shadow-elevated ${
+                className={`card-interactive reveal-on-scroll relative flex flex-col justify-between p-6 ${
                   card.popular
                     ? "border-2 border-brand-orange ring-1 ring-brand-orange/15"
                     : ""
@@ -219,40 +220,40 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. COMPLETE MOVING & STORAGE SUPPORT */}
+      {/* 4. COMPLETE PROPERTY MOVES & PACKING */}
       <section className="bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-6 space-y-5">
-              <Badge variant="orange">Moving • Storage • Solutions</Badge>
+              <Badge variant="orange">Inventory-Based Fixed Pricing</Badge>
               <h2 className="font-heading text-3xl font-bold tracking-tight text-brand-purple sm:text-4xl">
-                Complete Property Move & Storage Support Across the UK
+                Complete Home, Flat & Office Relocation Support
               </h2>
               <p className="text-base leading-relaxed text-slate-600">
-                Whether you need a single man and van for a studio move, a full
-                packing and Luton crew for a family home, or clean indoor
-                containerised storage between completion dates, Vectoremovals
-                tailors every job around your schedule.
+                From Studio & 1-Bed moves on a 3.5t Luton van (from £465) to
+                full 3-Bed family homes with Full Packing (+£250–£450), £35/item
+                furniture dismantling, and Pre-Move Clearance, every crew is
+                dispatched with padded blankets and tools included.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link
                   href="/services"
-                  className="inline-flex items-center gap-2 rounded-lg bg-brand-purple px-5 py-3 text-sm font-semibold text-white hover:bg-brand-purple-light"
+                  className="inline-flex items-center gap-2 rounded-lg bg-brand-purple px-5 py-3 text-sm font-semibold text-white hover:bg-brand-purple-light active:scale-[0.98] transition-all"
                 >
                   <span>Explore All Services</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  href="/storage"
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+                <a
+                  href="#quote-form"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 active:scale-[0.98] transition-all"
                 >
-                  <span>Storage Solutions</span>
-                </Link>
+                  <span>Jump to Calculator</span>
+                </a>
               </div>
             </div>
 
             <div className="lg:col-span-6">
-              <div className="relative overflow-hidden rounded-2xl border border-slate-200 shadow-elevated">
+              <div className="reveal-on-scroll relative overflow-hidden rounded-2xl border border-slate-200 shadow-elevated">
                 <img
                   src="/images/service-home.jpg"
                   alt="Vectoremovals uniformed crew carefully carrying wrapped living room furniture"
@@ -263,10 +264,10 @@ export default function HomePage() {
                     <Award className="h-6 w-6 text-brand-orange" />
                     <div>
                       <p className="font-heading text-sm font-bold">
-                        Insured UK Specialists
+                        £50,000 Transit Insured
                       </p>
                       <p className="text-xs text-slate-300">
-                        Homes, Flats, Offices & Storage
+                        Homes, Flats, Packing & Commercial
                       </p>
                     </div>
                   </div>
@@ -275,15 +276,15 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* 8-Service Grid */}
-          <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 6-Service Grid */}
+          <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {CORE_SERVICES.map((svc, idx) => {
               const Icon = SERVICE_ICONS[idx] || Truck;
               return (
                 <Link
                   key={svc.slug}
                   href={`/quote?type=${svc.quoteType}`}
-                  className="group rounded-2xl border border-slate-200 bg-brand-slate p-5 transition hover:border-brand-orange hover:bg-white hover:shadow-card"
+                  className="card-interactive reveal-on-scroll group rounded-2xl border border-slate-200 bg-brand-slate p-5 hover:border-brand-orange hover:bg-white"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-purple text-white group-hover:bg-brand-orange transition-colors">
                     <Icon className="h-5 w-5" />
@@ -323,7 +324,7 @@ export default function HomePage() {
               return (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm"
+                  className="reveal-on-scroll rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm transition-colors hover:bg-white/10 hover:border-white/20"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-orange/20 text-brand-orange">
                     <Icon className="h-5 w-5" />
@@ -373,13 +374,13 @@ export default function HomePage() {
       <section id="quote-form" className="bg-brand-muted py-16 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto mb-10 max-w-2xl text-center">
-            <Badge variant="orange">Free UK Quote</Badge>
+            <Badge variant="orange">Instant UK Quote Builder</Badge>
             <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight text-brand-purple sm:text-4xl">
-              Request Your Free Move or Storage Quote
+              Calculate Your Fixed Removal Quote
             </h2>
             <p className="mt-2 text-base text-slate-600">
-              See an instant guide range right away and receive your confirmed
-              fixed quote within 2 hours.
+              Select your addresses and room inventory to reveal exact Luton
+              pricing and reserve your slot with a 15%–20% refundable hold.
             </p>
           </div>
 
@@ -390,7 +391,7 @@ export default function HomePage() {
               </div>
             }
           >
-            <QuoteForm />
+            <QuoteForm initialTestModeEnabled={initialTestModeEnabled} />
           </Suspense>
         </div>
       </section>
@@ -407,7 +408,7 @@ export default function HomePage() {
                 </span>
               </div>
               <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-brand-purple sm:text-4xl">
-                Trusted Across London & the UK
+                Trusted Across Scotland, London & the UK
               </h2>
             </div>
             <Link
@@ -421,7 +422,7 @@ export default function HomePage() {
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
             {CUSTOMER_REVIEWS.slice(0, 3).map((review) => (
-              <Card key={review.id} className="flex flex-col justify-between p-6">
+              <Card key={review.id} className="card-interactive reveal-on-scroll flex flex-col justify-between p-6">
                 <div>
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span className="font-bold text-brand-orange text-sm">
@@ -450,17 +451,17 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 10. MOVING & STORAGE TIPS */}
+      {/* 10. MOVING, PACKING & FLEET GUIDES */}
       <section className="bg-brand-muted py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <h2 className="font-heading text-3xl font-bold tracking-tight text-brand-purple sm:text-4xl">
-                UK Moving & Storage Guides
+                UK Moving, Packing & Fleet Guides
               </h2>
               <p className="mt-2 text-base text-slate-600">
-                Practical checklists and packing advice to save time and cut
-                moving costs.
+                Practical checklists, packing advice, and Luton capacity
+                comparisons before moving day.
               </p>
             </div>
             <Link
@@ -477,7 +478,7 @@ export default function HomePage() {
               <Link
                 key={post.slug}
                 href={`/blog/${post.slug}`}
-                className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition hover:shadow-elevated flex flex-col"
+                className="card-interactive reveal-on-scroll group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card flex flex-col"
               >
                 <div className="h-48 overflow-hidden">
                   <img
@@ -516,18 +517,18 @@ export default function HomePage() {
       <section className="bg-brand-purple-dark py-16 text-white">
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
           <h2 className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Ready to Move or Store Without the Stress?
+            Ready to Lock In Your Moving Crew?
           </h2>
           <p className="mt-3 text-base sm:text-lg text-slate-300">
-            Lock in a friendly, insured UK crew with transparent pricing 7 days
-            a week.
+            Build your fixed inventory quote online in minutes with a 15%–20%
+            refundable hold and £50,000 Goods in Transit cover.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/quote"
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-brand-orange px-7 py-3.5 text-base font-bold text-white hover:bg-brand-orange-hover"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-brand-orange px-7 py-3.5 text-base font-bold text-white hover:bg-brand-orange-hover active:scale-[0.98] transition-all"
             >
-              <span>Get Free Quote</span>
+              <span>Build Instant Quote</span>
               <ArrowRight className="h-5 w-5" />
             </Link>
             <a

@@ -7,7 +7,7 @@ import { ContactForm } from "@/components/sections/ContactForm";
 export const metadata: Metadata = {
   title: "Contact Vectoremovals — Call, WhatsApp or Request a Callback",
   description:
-    "Speak with our UK removals and storage team 7 days a week by phone, WhatsApp, email, or online callback request.",
+    "Speak with our UK removals dispatch team 7 days a week by phone, WhatsApp, email, or callback form across Central Belt Scotland, London & the UK.",
 };
 
 export default function ContactPage() {
@@ -20,8 +20,8 @@ export default function ContactPage() {
             Contact {BRAND.name}
           </h1>
           <p className="mt-3 max-w-2xl text-base sm:text-lg text-slate-200">
-            Have a question about moving dates, parking permits, or storage?
-            Reach our UK team directly below.
+            Questions about heavy pianos, 4+ bed video surveys, packing, or
+            nationwide routes? Reach our UK coordination team directly below.
           </p>
         </div>
       </section>

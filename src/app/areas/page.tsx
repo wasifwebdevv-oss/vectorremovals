@@ -5,9 +5,9 @@ import { UK_AREAS } from "@/data/areas";
 import { Badge, Card } from "@/components/ui/Card";
 
 export const metadata: Metadata = {
-  title: "UK Coverage Areas — London, Home Counties & Nationwide",
+  title: "UK Coverage Areas — Scotland, London & Nationwide Dispatch",
   description:
-    "Vectoremovals covers Greater London, Essex, Kent, Surrey, Hertfordshire, Manchester, Birmingham, and nationwide UK house removals & storage.",
+    "Instant online fixed quotes across Central Belt Scotland (EH, G, FK, KY) and Greater London (E, EC, WC, N, NW, SE, SW, W, IG, RM, BR, DA, CR, EN, HA, KT, SM, TW, UB, WD) plus Nationwide Partner Dispatch.",
 };
 
 export default function AreasIndexPage() {
@@ -15,13 +15,14 @@ export default function AreasIndexPage() {
     <>
       <section className="bg-brand-purple py-16 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Badge variant="orange">Nationwide UK Dispatch</Badge>
+          <Badge variant="orange">Instant Local Quotes + Nationwide Dispatch</Badge>
           <h1 className="mt-4 font-heading text-4xl font-extrabold tracking-tight sm:text-5xl">
             UK Regions We Cover
           </h1>
           <p className="mt-3 max-w-2xl text-base sm:text-lg text-slate-200">
-            Local ULEZ-compliant London & South East teams plus dedicated
-            direct-load long-distance moves across Great Britain.
+            Immediate online fixed quotes across Central Belt Scotland and
+            Greater London — plus dedicated long-distance partner dispatch
+            across the rest of Great Britain.
           </p>
         </div>
       </section>
@@ -34,7 +35,7 @@ export default function AreasIndexPage() {
               href={`/areas/${area.slug}`}
               className="group"
             >
-              <Card className="h-full p-6 flex flex-col justify-between transition group-hover:border-brand-orange group-hover:shadow-elevated">
+              <Card className="card-interactive reveal-on-scroll h-full p-6 flex flex-col justify-between group-hover:border-brand-orange">
                 <div>
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-orange">
                     <MapPin className="h-4 w-4" />

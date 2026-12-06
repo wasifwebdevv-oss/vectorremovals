@@ -10,6 +10,10 @@ import type {
 } from "@prisma/client";
 
 const STORE_FILE_PATH = path.resolve(process.cwd(), ".local-dev-store.json");
+const BACKUP_FILE_PATH = path.resolve(
+  process.cwd(),
+  ".local-dev-store.backup.json"
+);
 
 interface SerializedQuoteLead
   extends Omit<
@@ -1123,6 +1127,18 @@ export function updateLocalCallbackStatus(
 }
 
 export function resetLocalDevStore(): void {
+  try {
+    if (fs.existsSync(STORE_FILE_PATH)) {
+      const existing = readStoreSnapshot();
+      if (existing.quotes.length > 0 || existing.callbacks.length > 0) {
+        fs.copyFileSync(STORE_FILE_PATH, BACKUP_FILE_PATH);
+      }
+      fs.unlinkSync(STORE_FILE_PATH);
+    }
+  } catch (err) {
+    console.warn("[localDevStore] Failed to backup/unlink local store file:", err);
+  }
+
   const empty: StoreSnapshot = {
     quotes: [],
     callbacks: [],
@@ -1132,11 +1148,4 @@ export function resetLocalDevStore(): void {
     settings: {},
   };
   globalForLocalStore.__vectorLocalDevStore = empty;
-  try {
-    if (fs.existsSync(STORE_FILE_PATH)) {
-      fs.unlinkSync(STORE_FILE_PATH);
-    }
-  } catch (err) {
-    console.warn("[localDevStore] Failed to unlink local store file:", err);
-  }
 }

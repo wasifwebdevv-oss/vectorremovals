@@ -6,29 +6,33 @@ import { Badge, Card } from "@/components/ui/Card";
 export const metadata: Metadata = {
   title: "Gallery & Fleet — Vectoremovals UK",
   description:
-    "Take a look at our uniformed UK removal teams, Luton vans, protective packing standards, and clean indoor storage facility.",
+    "Take a look at our uniformed UK removal teams, Luton 3.5t & 7.5t fleets, protective home wrapping standards, and full packing workmanship.",
 };
 
 const GALLERY_ITEMS = [
   {
     image: "/images/hero-movers.jpg",
-    title: "Luton Fleet & Residential Dispatch",
-    caption: "Clean, high-capacity Luton vans loading neatly on UK residential streets.",
+    title: "Luton 3.5t & 7.5t Fleet Dispatch",
+    caption:
+      "Clean, high-capacity Luton tail-lift vans (18 m³ to 35 m³) loading neatly across UK residential streets.",
   },
   {
     image: "/images/service-home.jpg",
-    title: "Protective Home Removals",
-    caption: "Wrapped sofas, padded protection, and careful two-person handling indoors.",
-  },
-  {
-    image: "/images/service-storage.jpg",
-    title: "Indoor Containerised Storage",
-    caption: "Spotless, dry, CCTV-monitored UK storage vaults for short or long stays.",
+    title: "Protective Home & Flat Removals",
+    caption:
+      "Wrapped sofas, quilted furniture protection, and trained two- to three-person crews indoors.",
   },
   {
     image: "/images/service-packing.jpg",
-    title: "Fragile & Kitchen Packing",
-    caption: "Acid-free kraft wrapping and double-walled labelled boxes for glassware.",
+    title: "Full Packing & Fragile Care",
+    caption:
+      "Double-walled boxes, bubble wrap, and kraft cushioning included with our Full Packing (+£250–£450) upgrade.",
+  },
+  {
+    image: "/images/service-home.jpg",
+    title: "Bed & Wardrobe Reassembly",
+    caption:
+      "Clean £35/item dismantling and reassembly with all bolts and brackets bagged and labelled by room.",
   },
 ];
 
@@ -37,13 +41,14 @@ export default function GalleryPage() {
     <>
       <section className="bg-brand-purple py-16 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Badge variant="orange">Fleet, Crew & Storage</Badge>
+          <Badge variant="orange">Luton Fleet, Crew & Packing</Badge>
           <h1 className="mt-4 font-heading text-4xl font-extrabold tracking-tight sm:text-5xl">
-            Vectoremovals Gallery
+            Vectoremovals Fleet & Crew Gallery
           </h1>
           <p className="mt-3 max-w-2xl text-base sm:text-lg text-slate-200">
-            See our uniformed crews, protective wrapping workflow, and clean
-            containerised UK storage facilities.
+            See our uniformed crews, protective transit wrapping workflow, and
+            purpose-built Luton fleet in action across Scotland, London, and
+            Nationwide routes.
           </p>
         </div>
       </section>
@@ -52,7 +57,10 @@ export default function GalleryPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
             {GALLERY_ITEMS.map((item) => (
-              <Card key={item.title} className="overflow-hidden">
+              <Card
+                key={item.title}
+                className="card-interactive reveal-on-scroll overflow-hidden"
+              >
                 <img
                   src={item.image}
                   alt={item.title}
@@ -71,9 +79,9 @@ export default function GalleryPage() {
           <div className="mt-12 text-center">
             <Link
               href="/quote"
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-7 py-3.5 text-base font-bold text-white hover:bg-brand-orange-hover"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-orange px-7 py-3.5 text-base font-bold text-white hover:bg-brand-orange-hover active:scale-[0.98] transition-all"
             >
-              <span>Book Your Move</span>
+              <span>Build Instant Quote</span>
               <ArrowRight className="h-5 w-5" />
             </Link>
           </div>

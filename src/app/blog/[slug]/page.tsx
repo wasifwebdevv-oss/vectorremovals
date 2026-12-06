@@ -81,11 +81,11 @@ export default async function BlogDetailPage({
             <div className="mt-10 rounded-xl bg-brand-purple p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h3 className="font-heading text-lg font-bold">
-                  Need Help With Your Upcoming Move?
+                  Ready to Calculate Your Fixed Quote?
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-300">
-                  Get an instant guide range and fixed UK quote in under 2
-                  minutes.
+                  Build your room inventory online for exact Luton fleet
+                  capacity and a 15%–20% refundable booking hold.
                 </p>
               </div>
               <Link

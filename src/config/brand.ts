@@ -4,21 +4,21 @@
 export const BRAND = {
   name: "Vectoremovals",
   legalName: "VECTOREMOVALS LIMITED",
-  tagline: "Moving • Storage • Solutions",
+  tagline: "Fixed-Price Removals • Packing • UK Moves",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://vectoremovals.co.uk",
 
-  // Contact placeholders — replace with your live UK numbers & email when ready
-  phoneDisplay: "020 7946 0192",
-  phoneHref: "tel:+442079460192",
-  whatsappNumber: "447700900192", // International digits without '+'
-  whatsappDisplay: "07700 900192",
-  email: "quotes@vectoremovals.co.uk",
+  // Contact details
+  phoneDisplay: "+44 7836 403272",
+  phoneHref: "tel:+447836403272",
+  whatsappNumber: "447836403272", // International digits without '+'
+  whatsappDisplay: "+44 7836 403272",
+  email: "info@vectoremoval.co.uk",
 
   // Location & UK registration placeholders
-  serviceCoverage: "London & Nationwide UK",
+  serviceCoverage: "Scotland, London & Nationwide UK",
   operatingHours: "Mon – Sun: 7:00am – 9:00pm (7 Days a Week)",
   companyNumber: "", // Add your UK Companies House number when ready
-  registeredAddress: "London & Nationwide UK",
+  registeredAddress: "Edinburgh, London & Nationwide UK",
 
   // Trust & Google Reviews
   googleRating: "5.0",
@@ -37,7 +37,43 @@ export const BRAND = {
 
 export function getWhatsAppUrl(prefilledMessage?: string): string {
   const defaultMsg =
-    "Hi Vectoremovals, I would like a quote for a move / storage.";
+    "Hi Vectoremovals, I would like a fixed quote for my move.";
   const text = encodeURIComponent(prefilledMessage || defaultMsg);
   return `https://wa.me/${BRAND.whatsappNumber}?text=${text}`;
+}
+
+export function normalizePhoneForWhatsApp(
+  rawPhone: string | null | undefined
+): string | null {
+  const trimmed = (rawPhone || "").trim();
+  if (!trimmed) return null;
+
+  let digits = "";
+  if (trimmed.startsWith("+")) {
+    digits = trimmed.replace(/\D/g, "");
+  } else if (trimmed.startsWith("00")) {
+    digits = trimmed.replace(/\D/g, "").replace(/^00/, "");
+  } else {
+    const rawDigits = trimmed.replace(/\D/g, "");
+    if (rawDigits.startsWith("0") && rawDigits.length >= 10) {
+      digits = `44${rawDigits.slice(1)}`;
+    } else if (rawDigits.startsWith("7") && rawDigits.length === 10) {
+      digits = `44${rawDigits}`;
+    } else {
+      digits = rawDigits;
+    }
+  }
+
+  return digits.length >= 10 && digits.length <= 15 ? digits : null;
+}
+
+export function getCustomerWhatsAppUrl(
+  customerPhone: string | null | undefined,
+  prefilledMessage?: string
+): string {
+  const digits = normalizePhoneForWhatsApp(customerPhone);
+  const query = prefilledMessage
+    ? `?text=${encodeURIComponent(prefilledMessage)}`
+    : "";
+  return digits ? `https://wa.me/${digits}${query}` : `https://wa.me/${query}`;
 }

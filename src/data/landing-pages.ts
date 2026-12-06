@@ -3,8 +3,8 @@ export interface LandingPageConfig {
   badge: string;
   headline: string;
   subheadline: string;
-  defaultMoveType: "small" | "home" | "long-distance" | "storage";
-  defaultVanSize: "medium-van" | "lwb-van" | "luton-van";
+  defaultMoveType: "studio-1bed" | "2bed" | "3bed" | "packing" | "commercial";
+  defaultVanSize: "luton-18" | "maxi-25" | "lorry-35";
   highlights: string[];
   trustPoints: { title: string; desc: string }[];
 }
@@ -13,87 +13,87 @@ export const LANDING_PAGES: LandingPageConfig[] = [
   {
     slug: "house-removals",
     badge: "UK House Removals Specialists",
-    headline: "Stress-Free UK House Removals — Fixed Quotes in 2 Hours",
+    headline: "Fixed-Price UK House Removals — Instant Online Quotes",
     subheadline:
-      "Fully insured Luton vans, uniformed crews, furniture dismantling & optional packing across London and the UK. Zero hidden fees.",
-    defaultMoveType: "home",
-    defaultVanSize: "luton-van",
+      "Luton 3.5t & 7.5t fleets, 2–3 uniformed movers, dismantling & full packing across Central Belt Scotland, Greater London, and Nationwide UK. £50,000 Goods in Transit cover.",
+    defaultMoveType: "2bed",
+    defaultVanSize: "maxi-25",
     highlights: [
-      "Goods in Transit & Public Liability Insured",
-      "Fixed Transparent Price — No Stair Surprises",
-      "Dismantling, Reassembly & Packing Available",
-      "Available 7 Days a Week Including Weekends",
+      "£50,000 Goods in Transit & Public Liability Insured",
+      "Instant Inventory Pricing — Floor & Stair Access Included",
+      "Optional Full Packing (+£250–£450) & Dismantling (£35/item)",
+      "15%–20% Refundable Card Hold — Balance Paid on Move Day",
     ],
     trustPoints: [
       {
-        title: "Dedicated Luton Tail-Lift Fleet",
-        desc: "Clean, padded vans stocked with transit blankets, ratchet straps, and trolleys.",
+        title: "Dedicated Luton & 7.5t Fleet",
+        desc: "Up to 18 m³, 25 m³, and 35 m³ square-bodied tail-lift capacities with quilted blankets & straps.",
       },
       {
-        title: "Careful Uniformed Crew",
-        desc: "Trained full-time movers who protect floors, banisters, and doorways.",
+        title: "Instant Scotland & London Dispatch",
+        desc: "Real-time fixed booking across EH, G, FK, KY and Greater London postcodes — plus Nationwide Partner Dispatch.",
       },
       {
-        title: "Flexible Key-Wait & Storage",
-        desc: "If completion keys are delayed, our storage vaults keep everything safe.",
+        title: "Zero Double-Penalty Surcharges",
+        desc: "Clear 1.15x peak and 1.20x short-notice rates that never stack together, locked transparently upfront.",
       },
     ],
   },
   {
     slug: "man-and-van",
-    badge: "Fast UK Man & Van Service",
-    headline: "Reliable Man & Van From £95 — Same-Day & Weekend Slots",
+    badge: "Studio & 1-Bed Luton Removals",
+    headline: "Studio & 1-Bed Removals From £465 — 2 Movers & Luton 3.5t Van",
     subheadline:
-      "Ideal for flat moves, studio apartments, student relocations, and furniture collections. Book Driver Only or Driver + 1–2 Helpers.",
-    defaultMoveType: "small",
-    defaultVanSize: "lwb-van",
+      "Everything you need for a smooth flat move: two trained movers, an 18 m³ Luton tail-lift van, blanket protection, and instant fixed online pricing.",
+    defaultMoveType: "studio-1bed",
+    defaultVanSize: "luton-18",
     highlights: [
-      "Transparent Hourly or Fixed Pricing",
-      "Small, LWB & Luton Vans Available",
-      "1–3 Movers to Match Your Floor & Stairs",
-      "Instant WhatsApp Photo Quotes",
+      "From £465 With 2 Uniformed Crew + Luton 3.5t Van",
+      "Up to 18 m³ Cubic Capacity — Single-Trip Efficiency",
+      "20% Refundable Stripe Card Hold on Studio & 1-Bed Moves",
+      "Optional Dismantling (£35/item) & Full Packing (+£250)",
     ],
     trustPoints: [
       {
-        title: "Right Van for Urban Streets",
-        desc: "ULEZ-compliant vans tailored for London flats and tight UK residential roads.",
+        title: "Full Luton Capacity (Never Cramped)",
+        desc: "No risking two trips in small vans — clean 18 m³ box bodies handle studio & 1-bed flats smoothly.",
       },
       {
-        title: "Real-Time Ballpark Estimator",
-        desc: "See your guide range immediately below before requesting your exact fixed quote.",
+        title: "Instant Fixed Inventory Total",
+        desc: "Pick your room items online in 2 minutes and lock a guaranteed price before move day.",
       },
       {
-        title: "7 Days a Week Dispatch",
-        desc: "Morning, afternoon, and evening slots to suit building lift bookings.",
+        title: "7 Days a Week Availability",
+        desc: "Morning and afternoon slots across Central Belt Scotland, London, and UK-wide partner routes.",
       },
     ],
   },
   {
-    slug: "storage",
-    badge: "Door-to-Vault UK Storage",
-    headline: "Clean, Secure UK Storage Solutions — Collected From Your Door",
+    slug: "packing-and-moves",
+    badge: "Full Packing, Dismantling & Removals",
+    headline: "Complete Pack & Move Service — From Cartons to Bed Reassembly",
     subheadline:
-      "No van hire or heavy lifting. Vectoremovals packs, collects, stores in 24/7 CCTV-monitored indoor vaults, and redelivers when you are ready.",
-    defaultMoveType: "storage",
-    defaultVanSize: "luton-van",
+      "Leave the boxes, bubble wrap, and Allen keys to us. Add Full Packing & Materials (+£250–£450) and £35/item furniture dismantling straight inside our quote builder.",
+    defaultMoveType: "packing",
+    defaultVanSize: "maxi-25",
     highlights: [
-      "Collection Straight From Your Home or Office",
-      "24/7 CCTV, Alarmed & Climate-Stable Vaults",
-      "Flexible Weekly & Monthly Terms",
-      "Single-Click Redelivery Across the UK",
+      "Double-Walled Cartons, Tape & Fragile Wrapping Included",
+      "Bed & Wardrobe Dismantling / Reassembly (£35/item)",
+      "Pre-Move Furniture Clearance Add-On Available",
+      "Backed by £50,000 Goods in Transit Insurance",
     ],
     trustPoints: [
       {
-        title: "Zero Double-Handling",
-        desc: "Your belongings are wrapped once at your door and stay sealed until redelivery.",
+        title: "Flat Tiered Packing Pricing",
+        desc: "+£250 (Studio/1-Bed), +£350 (2-Bed), or +£450 (3-Bed) including heavy-duty boxes & materials.",
       },
       {
-        title: "Perfect for Chain Breaks",
-        desc: "Bridge gaps between moving-out and completion dates without stress.",
+        title: "Safe Kitchen & Glassware Care",
+        desc: "Packed upright using multi-layer cushioning to keep glassware, mirrors, and electronics safe.",
       },
       {
-        title: "Itemised Inventory Protection",
-        desc: "Every box and furniture piece is logged and protected under transit & storage cover.",
+        title: "Hardware Bagged & Labelled",
+        desc: "Every bed bolt, bracket, and shelf pin is bagged by room so reassembly is spotless.",
       },
     ],
   },

@@ -32,7 +32,8 @@ export default async function QuotePage({
           </h1>
           <p className="mt-3 max-w-2xl text-sm sm:text-base text-slate-200">
             Enter your addresses, build your room-by-room inventory in seconds,
-            and lock in your fixed price with a 15%–20% deposit pre-authorisation hold.
+            and lock in your fixed Luton price with a 15%–20% refundable card
+            hold — £50,000 transit cover included.
           </p>
         </div>
       </section>

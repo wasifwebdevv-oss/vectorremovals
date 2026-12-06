@@ -8,9 +8,9 @@ import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { Badge, Card } from "@/components/ui/Card";
 
 export const metadata: Metadata = {
-  title: "Frequently Asked Questions — UK Removals & Storage",
+  title: "Frequently Asked Questions — Fixed Quotes, Fleet & Insurance",
   description:
-    "Answers about booking notice, van sizes, insurance cover, furniture dismantling, packing boxes, and door-to-vault storage across the UK.",
+    "Clear answers about our inventory quote builder, Luton 3.5t & 7.5t fleets, 15%–20% refundable card holds, £50,000 transit cover, packing, and dismantling.",
 };
 
 export default function FaqPage() {
@@ -30,8 +30,9 @@ export default function FaqPage() {
             Frequently Asked Questions
           </h1>
           <p className="mt-3 text-base sm:text-lg text-slate-200">
-            Everything you need to know about moving day, insurance, packing
-            materials, and storage solutions with Vectoremovals.
+            Everything you need to know about instant fixed inventory pricing,
+            Luton fleets, £50,000 cover, packing, dismantling, and refundable
+            booking holds.
           </p>
         </div>
       </section>
@@ -62,9 +63,9 @@ export default function FaqPage() {
               </a>
               <Link
                 href="/quote"
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-orange px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-orange-hover"
+                className="inline-flex items-center gap-2 rounded-lg bg-brand-orange px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-orange-hover active:scale-[0.98] transition-all"
               >
-                <span>Get Free Quote</span>
+                <span>Instant Quote</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
