@@ -42,15 +42,15 @@ export const LANDING_PAGES: LandingPageConfig[] = [
   {
     slug: "man-and-van",
     badge: "Studio & 1-Bed Luton Removals",
-    headline: "Studio & 1-Bed Removals From £465 — 2 Movers & Luton 3.5t Van",
+    headline: "Studio & 1-Bed Removals From £275 — 2 Movers & Luton 3.5t Van",
     subheadline:
-      "Everything you need for a smooth flat move: two trained movers, an 18 m³ Luton tail-lift van, blanket protection, and instant fixed online pricing.",
+      "Everything you need for a smooth flat move: two trained movers, an 18 m³ Luton tail-lift van, 5 bulky items included, and £0 room service fees.",
     defaultMoveType: "studio-1bed",
     defaultVanSize: "luton-18",
     highlights: [
-      "From £465 With 2 Uniformed Crew + Luton 3.5t Van",
-      "Up to 18 m³ Cubic Capacity — Single-Trip Efficiency",
-      "20% Refundable Stripe Card Hold on Studio & 1-Bed Moves",
+      "From £275 (5 bulky items included) or Manual Builder (£250 floor)",
+      "Fixed Stair Fee — No Hourly Stair Meter",
+      "Dedicated Local Crew — No Multi-Drop Part-Load Sharing",
       "Optional Dismantling (£35/item) & Full Packing (+£250)",
     ],
     trustPoints: [

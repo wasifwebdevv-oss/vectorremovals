@@ -15,6 +15,12 @@ export interface RoomCategory {
   accent?: boolean;
 }
 
+export type InventoryPricingClass =
+  | "bulky"
+  | "large-box"
+  | "medium-box"
+  | "small-item";
+
 export interface InventoryCatalogItem {
   id: string;
   name: string;
@@ -25,6 +31,8 @@ export interface InventoryCatalogItem {
   heightCm: number;
   weightKg: number;
   volumeM3: number;
+  pricingClass: InventoryPricingClass;
+  isBox?: boolean;
   isSpecialtyHeavy?: boolean;
   searchOnly?: boolean;
 }
@@ -194,9 +202,17 @@ function item(
   widthCm: number,
   heightCm: number,
   weightKg: number,
-  opts?: { subtitle?: string; volumeM3?: number; isSpecialtyHeavy?: boolean; searchOnly?: boolean }
+  pricingClass: InventoryPricingClass,
+  opts?: {
+    subtitle?: string;
+    volumeM3?: number;
+    isBox?: boolean;
+    isSpecialtyHeavy?: boolean;
+    searchOnly?: boolean;
+  }
 ): InventoryCatalogItem {
-  const computedVol = Math.round(((lengthCm * widthCm * heightCm) / 1_000_000) * 100) / 100;
+  const computedVol =
+    Math.round(((lengthCm * widthCm * heightCm) / 1_000_000) * 100) / 100;
   return {
     id,
     name,
@@ -206,6 +222,8 @@ function item(
     heightCm,
     weightKg,
     volumeM3: opts?.volumeM3 ?? computedVol,
+    pricingClass,
+    isBox: opts?.isBox,
     subtitle: opts?.subtitle,
     isSpecialtyHeavy: opts?.isSpecialtyHeavy,
     searchOnly: opts?.searchOnly,
@@ -214,128 +232,134 @@ function item(
 
 export const INVENTORY_CATALOG_ITEMS: InventoryCatalogItem[] = [
   // Bedrooms (10)
-  item("single-bed-mattress", "Single Bed & Mattress", "bedrooms", 190, 90, 55, 45, { volumeM3: 0.94 }),
-  item("double-bed-mattress", "Double Bed & Mattress", "bedrooms", 190, 140, 60, 65, { volumeM3: 1.55 }),
-  item("kingsize-bed-mattress", "Kingsize Bed & Mattress", "bedrooms", 200, 150, 65, 75, { volumeM3: 1.9 }),
-  item("single-wardrobe", "Single Wardrobe", "bedrooms", 60, 60, 190, 45, { volumeM3: 0.68 }),
-  item("double-wardrobe", "Double Wardrobe", "bedrooms", 120, 60, 195, 75, { volumeM3: 1.4 }),
-  item("chest-of-drawers", "Chest Of Drawers", "bedrooms", 90, 45, 95, 38, { volumeM3: 0.38 }),
-  item("bedside-table", "Bedside Table", "bedrooms", 45, 40, 55, 14, { volumeM3: 0.1 }),
-  item("dressing-table", "Dressing Table", "bedrooms", 110, 45, 78, 35, { volumeM3: 0.39 }),
-  item("bedroom-tv", "Television", "bedrooms", 95, 18, 60, 14, { volumeM3: 0.1 }),
-  item("bedroom-side-table", "Side Table", "bedrooms", 50, 50, 55, 12, { volumeM3: 0.14 }),
+  item("single-bed-mattress", "Single Bed & Mattress", "bedrooms", 190, 90, 55, 45, "bulky", { volumeM3: 0.94 }),
+  item("double-bed-mattress", "Double Bed & Mattress", "bedrooms", 190, 140, 60, 65, "bulky", { volumeM3: 1.55 }),
+  item("kingsize-bed-mattress", "Kingsize Bed & Mattress", "bedrooms", 200, 150, 65, 75, "bulky", { volumeM3: 1.9 }),
+  item("single-wardrobe", "Single Wardrobe", "bedrooms", 60, 60, 190, 45, "bulky", { volumeM3: 0.68 }),
+  item("double-wardrobe", "Double Wardrobe", "bedrooms", 120, 60, 195, 75, "bulky", { volumeM3: 1.4 }),
+  item("chest-of-drawers", "Chest Of Drawers", "bedrooms", 90, 45, 95, 38, "bulky", { volumeM3: 0.38 }),
+  item("bedside-table", "Bedside Table", "bedrooms", 45, 40, 55, 14, "small-item", { volumeM3: 0.1 }),
+  item("dressing-table", "Dressing Table", "bedrooms", 110, 45, 78, 35, "bulky", { volumeM3: 0.39 }),
+  item("bedroom-tv", "Television", "bedrooms", 95, 18, 60, 14, "small-item", { volumeM3: 0.1 }),
+  item("bedroom-side-table", "Side Table", "bedrooms", 50, 50, 55, 12, "small-item", { volumeM3: 0.14 }),
 
   // Living (13)
-  item("two-seater-sofa", "Two Seater Sofa", "living", 165, 90, 85, 55, { volumeM3: 1.26 }),
-  item("three-seater-sofa", "Three Seater Sofa", "living", 215, 95, 85, 72, { volumeM3: 1.74 }),
-  item("armchair", "Armchair", "living", 88, 85, 85, 30, { volumeM3: 0.64 }),
-  item("coffee-table", "Coffee Table", "living", 110, 60, 45, 22, { volumeM3: 0.3 }),
-  item("small-tv", "Small TV", "living", 75, 16, 48, 10, { volumeM3: 0.06 }),
-  item("large-tv", "Large TV", "living", 130, 20, 78, 22, { volumeM3: 0.2 }),
-  item("tv-stand", "TV Stand", "living", 130, 42, 50, 26, { volumeM3: 0.27 }),
-  item("bookcase", "Bookcase", "living", 85, 35, 180, 36, { volumeM3: 0.54 }),
-  item("living-rug", "Rug", "living", 200, 22, 22, 12, { volumeM3: 0.1 }),
-  item("desk", "Desk", "living", 135, 65, 75, 32, { volumeM3: 0.66 }),
-  item("office-chair", "Office Chair", "living", 62, 62, 105, 16, { volumeM3: 0.4 }),
-  item("artwork", "Artwork", "living", 95, 8, 70, 6, { volumeM3: 0.05 }),
-  item("floor-lamp", "Floor Lamp", "living", 35, 35, 155, 8, { volumeM3: 0.19 }),
+  item("two-seater-sofa", "Two Seater Sofa", "living", 165, 90, 85, 55, "bulky", { volumeM3: 1.26 }),
+  item("three-seater-sofa", "Three Seater Sofa", "living", 215, 95, 85, 72, "bulky", { volumeM3: 1.74 }),
+  item("armchair", "Armchair", "living", 88, 85, 85, 30, "bulky", { volumeM3: 0.64 }),
+  item("coffee-table", "Coffee Table", "living", 110, 60, 45, 22, "bulky", { volumeM3: 0.3 }),
+  item("small-tv", "Small TV", "living", 75, 16, 48, 10, "small-item", { volumeM3: 0.06 }),
+  item("large-tv", "Large TV", "living", 130, 20, 78, 22, "small-item", { volumeM3: 0.2 }),
+  item("tv-stand", "TV Stand", "living", 130, 42, 50, 26, "bulky", { volumeM3: 0.27 }),
+  item("bookcase", "Bookcase", "living", 85, 35, 180, 36, "bulky", { volumeM3: 0.54 }),
+  item("living-rug", "Rug", "living", 200, 22, 22, 12, "small-item", { volumeM3: 0.1 }),
+  item("desk", "Desk", "living", 135, 65, 75, 32, "bulky", { volumeM3: 0.66 }),
+  item("office-chair", "Office Chair", "living", 62, 62, 105, 16, "small-item", { volumeM3: 0.4 }),
+  item("artwork", "Artwork", "living", 95, 8, 70, 6, "small-item", { volumeM3: 0.05 }),
+  item("floor-lamp", "Floor Lamp", "living", 35, 35, 155, 8, "small-item", { volumeM3: 0.19 }),
 
   // Dining (6)
-  item("dining-table-4", "4 Seater Dining Table", "dining", 140, 85, 76, 42, { volumeM3: 0.9 }),
-  item("dining-table-6", "6 Seater Dining Table", "dining", 185, 95, 76, 58, { volumeM3: 1.34 }),
-  item("dining-chair", "Dining Chair", "dining", 48, 50, 92, 7, { volumeM3: 0.22 }),
-  item("sideboard", "Sideboard", "dining", 150, 45, 82, 52, { volumeM3: 0.55 }),
-  item("display-cabinet", "Display Cabinet", "dining", 95, 42, 185, 55, { volumeM3: 0.74 }),
-  item("dining-rug", "Rug", "dining", 220, 24, 24, 14, { volumeM3: 0.13 }),
+  item("dining-table-4", "4 Seater Dining Table", "dining", 140, 85, 76, 42, "bulky", { volumeM3: 0.9 }),
+  item("dining-table-6", "6 Seater Dining Table", "dining", 185, 95, 76, 58, "bulky", { volumeM3: 1.34 }),
+  item("dining-chair", "Dining Chair", "dining", 48, 50, 92, 7, "small-item", { volumeM3: 0.22 }),
+  item("sideboard", "Sideboard", "dining", 150, 45, 82, 52, "bulky", { volumeM3: 0.55 }),
+  item("display-cabinet", "Display Cabinet", "dining", 95, 42, 185, 55, "bulky", { volumeM3: 0.74 }),
+  item("dining-rug", "Rug", "dining", 220, 24, 24, 14, "small-item", { volumeM3: 0.13 }),
 
   // Kitchen (10)
-  item("fridge-freezer", "Fridge Freezer", "kitchen", 60, 65, 185, 70, { volumeM3: 0.72 }),
-  item("washing-machine", "Washing Machine", "kitchen", 60, 60, 85, 68, { volumeM3: 0.31 }),
-  item("microwave-oven", "Microwave Oven", "kitchen", 52, 40, 32, 14, { volumeM3: 0.07 }),
-  item("cooker", "Cooker", "kitchen", 60, 62, 90, 58, { volumeM3: 0.33 }),
-  item("dishwasher", "Dishwasher", "kitchen", 60, 60, 85, 48, { volumeM3: 0.31 }),
-  item("kitchen-table", "Kitchen Table", "kitchen", 115, 75, 75, 28, { volumeM3: 0.65 }),
-  item("kitchen-chair", "Dining Chair", "kitchen", 48, 48, 90, 7, { volumeM3: 0.21 }),
-  item("bin", "Bin", "kitchen", 40, 35, 70, 5, { volumeM3: 0.1 }),
-  item("ironing-board", "Ironing Board", "kitchen", 135, 38, 10, 6, { volumeM3: 0.05 }),
-  item("tumble-dryer", "Tumble Dryer", "kitchen", 60, 60, 85, 44, { volumeM3: 0.31 }),
+  item("fridge-freezer", "Fridge Freezer", "kitchen", 60, 65, 185, 70, "bulky", { volumeM3: 0.72 }),
+  item("washing-machine", "Washing Machine", "kitchen", 60, 60, 85, 68, "bulky", { volumeM3: 0.31 }),
+  item("microwave-oven", "Microwave Oven", "kitchen", 52, 40, 32, 14, "small-item", { volumeM3: 0.07 }),
+  item("cooker", "Cooker", "kitchen", 60, 62, 90, 58, "bulky", { volumeM3: 0.33 }),
+  item("dishwasher", "Dishwasher", "kitchen", 60, 60, 85, 48, "bulky", { volumeM3: 0.31 }),
+  item("kitchen-table", "Kitchen Table", "kitchen", 115, 75, 75, 28, "bulky", { volumeM3: 0.65 }),
+  item("kitchen-chair", "Dining Chair", "kitchen", 48, 48, 90, 7, "small-item", { volumeM3: 0.21 }),
+  item("bin", "Bin", "kitchen", 40, 35, 70, 5, "small-item", { volumeM3: 0.1 }),
+  item("ironing-board", "Ironing Board", "kitchen", 135, 38, 10, 6, "small-item", { volumeM3: 0.05 }),
+  item("tumble-dryer", "Tumble Dryer", "kitchen", 60, 60, 85, 44, "bulky", { volumeM3: 0.31 }),
 
   // Bathroom (5)
-  item("large-mirror", "Large Mirror", "bathroom", 120, 8, 90, 14, { volumeM3: 0.09 }),
-  item("small-mirror", "Small Mirror", "bathroom", 65, 6, 55, 6, { volumeM3: 0.02 }),
-  item("bathroom-rug", "Rug", "bathroom", 90, 15, 15, 3, { volumeM3: 0.02 }),
-  item("bathroom-cabinet", "Bathroom Cabinet", "bathroom", 55, 30, 85, 18, { volumeM3: 0.14 }),
-  item("bath-tub", "Bath Tub", "bathroom", 170, 72, 58, 48, { volumeM3: 0.71 }),
+  item("large-mirror", "Large Mirror", "bathroom", 120, 8, 90, 14, "small-item", { volumeM3: 0.09 }),
+  item("small-mirror", "Small Mirror", "bathroom", 65, 6, 55, 6, "small-item", { volumeM3: 0.02 }),
+  item("bathroom-rug", "Rug", "bathroom", 90, 15, 15, 3, "small-item", { volumeM3: 0.02 }),
+  item("bathroom-cabinet", "Bathroom Cabinet", "bathroom", 55, 30, 85, 18, "small-item", { volumeM3: 0.14 }),
+  item("bath-tub", "Bath Tub", "bathroom", 170, 72, 58, 48, "bulky", { volumeM3: 0.71 }),
 
   // Garden (7)
-  item("garden-table", "Garden Table", "garden", 150, 90, 74, 28, { volumeM3: 1.0 }),
-  item("garden-chair", "Garden Chair", "garden", 60, 60, 85, 7, { volumeM3: 0.31 }),
-  item("lawn-mower", "Lawn Mower", "garden", 95, 48, 48, 22, { volumeM3: 0.22 }),
-  item("tool-box", "Tool Box", "garden", 55, 28, 30, 16, { volumeM3: 0.05 }),
-  item("garden-bench", "Bench", "garden", 135, 60, 85, 26, { volumeM3: 0.69 }),
-  item("parasol", "Parasol", "garden", 220, 18, 18, 10, { volumeM3: 0.07 }),
-  item("bicycle", "Bicycle", "garden", 175, 45, 105, 15, { volumeM3: 0.83 }),
+  item("garden-table", "Garden Table", "garden", 150, 90, 74, 28, "bulky", { volumeM3: 1.0 }),
+  item("garden-chair", "Garden Chair", "garden", 60, 60, 85, 7, "small-item", { volumeM3: 0.31 }),
+  item("lawn-mower", "Lawn Mower", "garden", 95, 48, 48, 22, "small-item", { volumeM3: 0.22 }),
+  item("tool-box", "Tool Box", "garden", 55, 28, 30, 16, "small-item", { volumeM3: 0.05 }),
+  item("garden-bench", "Bench", "garden", 135, 60, 85, 26, "bulky", { volumeM3: 0.69 }),
+  item("parasol", "Parasol", "garden", 220, 18, 18, 10, "small-item", { volumeM3: 0.07 }),
+  item("bicycle", "Bicycle", "garden", 175, 45, 105, 15, "bulky", { volumeM3: 0.83 }),
 
   // Boxes & Bags (6)
-  item("large-box", "Large Box", "boxes", 50, 50, 50, 18, {
+  item("large-box", "Large Box", "boxes", 50, 50, 50, 18, "large-box", {
     subtitle: "Approx. 50 x 50 x 50 cm",
     volumeM3: 0.13,
+    isBox: true,
   }),
-  item("medium-box", "Medium Box", "boxes", 45, 45, 35, 14, {
+  item("medium-box", "Medium Box", "boxes", 45, 45, 35, 14, "medium-box", {
     subtitle: "Approx. 45 x 45 x 35 cm",
     volumeM3: 0.07,
+    isBox: true,
   }),
-  item("small-box", "Small Box", "boxes", 40, 30, 30, 10, {
+  item("small-box", "Small Box", "boxes", 40, 30, 30, 10, "small-item", {
     subtitle: "Approx. 40 x 30 x 30 cm",
     volumeM3: 0.04,
+    isBox: true,
   }),
-  item("wardrobe-box", "Wardrobe Box", "boxes", 51, 51, 122, 20, {
+  item("wardrobe-box", "Wardrobe Box", "boxes", 51, 51, 122, 20, "large-box", {
     subtitle: "Approx. 51 x 51 x 122 cm",
     volumeM3: 0.32,
+    isBox: true,
   }),
-  item("suitcase", "Suitcase", "boxes", 75, 48, 30, 22, {
+  item("suitcase", "Suitcase", "boxes", 75, 48, 30, 22, "large-box", {
     subtitle: "Large hold suitcase",
     volumeM3: 0.11,
+    isBox: false,
   }),
-  item("bag", "Bag", "boxes", 55, 35, 30, 10, {
+  item("bag", "Bag", "boxes", 55, 35, 30, 10, "small-item", {
     subtitle: "Holdall / packed bag",
     volumeM3: 0.06,
+    isBox: false,
   }),
 
   // Extra searchable items (including specialty/heavy items)
-  item("upright-piano", "Upright Piano", "living", 150, 62, 120, 220, {
+  item("upright-piano", "Upright Piano", "living", 150, 62, 120, 220, "bulky", {
     subtitle: "Specialist heavy item (>100kg)",
     volumeM3: 1.12,
     isSpecialtyHeavy: true,
     searchOnly: true,
   }),
-  item("heavy-safe", "Safe (Heavy / >100kg)", "bedrooms", 60, 55, 75, 140, {
+  item("heavy-safe", "Safe (Heavy / >100kg)", "bedrooms", 60, 55, 75, 140, "bulky", {
     subtitle: "Specialist heavy item (>100kg)",
     volumeM3: 0.25,
     isSpecialtyHeavy: true,
     searchOnly: true,
   }),
-  item("corner-sofa", "Corner Sofa", "living", 260, 165, 85, 95, {
+  item("corner-sofa", "Corner Sofa", "living", 260, 165, 85, 95, "bulky", {
     volumeM3: 2.4,
     searchOnly: true,
   }),
-  item("treadmill", "Treadmill", "garden", 180, 82, 135, 85, {
+  item("treadmill", "Treadmill", "garden", 180, 82, 135, 85, "bulky", {
     volumeM3: 1.2,
     searchOnly: true,
   }),
-  item("chest-freezer", "Chest Freezer", "kitchen", 110, 65, 85, 52, {
+  item("chest-freezer", "Chest Freezer", "kitchen", 110, 65, 85, 52, "bulky", {
     volumeM3: 0.61,
     searchOnly: true,
   }),
-  item("cot-crib", "Cot / Baby Crib", "bedrooms", 140, 75, 90, 26, {
+  item("cot-crib", "Cot / Baby Crib", "bedrooms", 140, 75, 90, 26, "bulky", {
     volumeM3: 0.55,
     searchOnly: true,
   }),
-  item("filing-cabinet", "Filing Cabinet", "living", 48, 62, 132, 42, {
+  item("filing-cabinet", "Filing Cabinet", "living", 48, 62, 132, 42, "bulky", {
     volumeM3: 0.39,
     searchOnly: true,
   }),
-  item("bbq-grill", "BBQ Grill", "garden", 130, 58, 112, 36, {
+  item("bbq-grill", "BBQ Grill", "garden", 130, 58, 112, 36, "bulky", {
     volumeM3: 0.65,
     searchOnly: true,
   }),
@@ -597,4 +621,135 @@ export function formatInventoryTextSummary(metrics: InventorySummaryMetrics): st
     return `${group.label} (${group.totalItems}): ${itemsText}`;
   });
   return `Total: ${metrics.totalItems} items (~${metrics.totalVolumeM3} m³) — ${parts.join(" | ")}`;
+}
+
+export interface InventoryPricingCounts {
+  bulkyItemCount: number;
+  largeBoxCount: number;
+  mediumBoxCount: number;
+  smallBoxOrItemCount: number;
+  totalBoxCount: number;
+  activeRoomCount: number;
+}
+
+export function classifyCustomItemPricing(
+  custom: Pick<CustomInventoryEntry, "lengthCm" | "widthCm" | "heightCm" | "weightKg">
+): InventoryPricingClass {
+  const unitVol =
+    (Math.max(0, custom.lengthCm) *
+      Math.max(0, custom.widthCm) *
+      Math.max(0, custom.heightCm)) /
+    1_000_000;
+  const maxSide = Math.max(custom.lengthCm, custom.widthCm, custom.heightCm);
+  if (unitVol >= 0.3 || maxSide >= 90 || custom.weightKg >= 25) {
+    return "bulky";
+  }
+  if (unitVol >= 0.1) return "large-box";
+  if (unitVol >= 0.05) return "medium-box";
+  return "small-item";
+}
+
+export function summarizeInventoryForPricing(
+  inventory: Record<string, InventoryEntry>,
+  customItems: CustomInventoryEntry[]
+): InventoryPricingCounts {
+  let bulkyItemCount = 0;
+  let largeBoxCount = 0;
+  let mediumBoxCount = 0;
+  let smallBoxOrItemCount = 0;
+  let totalBoxCount = 0;
+  const activeRooms = new Set<RoomId>();
+
+  for (const entry of Object.values(inventory)) {
+    if (!entry || entry.qty <= 0) continue;
+    const cat = INVENTORY_CATALOG_BY_ID[entry.itemId];
+    if (!cat) continue;
+
+    if (cat.roomId !== "boxes") {
+      activeRooms.add(cat.roomId);
+    }
+
+    if (cat.pricingClass === "bulky") bulkyItemCount += entry.qty;
+    else if (cat.pricingClass === "large-box") largeBoxCount += entry.qty;
+    else if (cat.pricingClass === "medium-box") mediumBoxCount += entry.qty;
+    else smallBoxOrItemCount += entry.qty;
+
+    if (cat.isBox) totalBoxCount += entry.qty;
+  }
+
+  for (const custom of customItems) {
+    if (!custom || custom.qty <= 0) continue;
+    const cls = classifyCustomItemPricing(custom);
+    if (cls === "bulky") bulkyItemCount += custom.qty;
+    else if (cls === "large-box") largeBoxCount += custom.qty;
+    else if (cls === "medium-box") mediumBoxCount += custom.qty;
+    else smallBoxOrItemCount += custom.qty;
+  }
+
+  return {
+    bulkyItemCount,
+    largeBoxCount,
+    mediumBoxCount,
+    smallBoxOrItemCount,
+    totalBoxCount,
+    activeRoomCount: activeRooms.size,
+  };
+}
+
+export function summarizeInventoryJsonForPricing(
+  inventoryJson: string | null | undefined
+): InventoryPricingCounts | null {
+  if (!inventoryJson) return null;
+  try {
+    const parsed = JSON.parse(inventoryJson) as InventoryRoomGroup[];
+    if (!Array.isArray(parsed)) return null;
+
+    let bulkyItemCount = 0;
+    let largeBoxCount = 0;
+    let mediumBoxCount = 0;
+    let smallBoxOrItemCount = 0;
+    let totalBoxCount = 0;
+    const activeRooms = new Set<string>();
+
+    for (const group of parsed) {
+      if (!group || !Array.isArray(group.items)) continue;
+      if (
+        group.roomId &&
+        group.roomId !== "boxes" &&
+        group.roomId !== "custom" &&
+        group.items.some((i) => i && i.qty > 0)
+      ) {
+        activeRooms.add(group.roomId);
+      }
+
+      for (const it of group.items) {
+        if (!it || it.qty <= 0) continue;
+        const cat = INVENTORY_CATALOG_BY_ID[it.key];
+        if (!it.isCustom && cat) {
+          if (cat.pricingClass === "bulky") bulkyItemCount += it.qty;
+          else if (cat.pricingClass === "large-box") largeBoxCount += it.qty;
+          else if (cat.pricingClass === "medium-box") mediumBoxCount += it.qty;
+          else smallBoxOrItemCount += it.qty;
+          if (cat.isBox) totalBoxCount += it.qty;
+        } else {
+          const unitVol = (Number(it.volumeM3) || 0) / Math.max(1, it.qty);
+          if (it.isSpecialtyHeavy || unitVol >= 0.3) bulkyItemCount += it.qty;
+          else if (unitVol >= 0.1) largeBoxCount += it.qty;
+          else if (unitVol >= 0.05) mediumBoxCount += it.qty;
+          else smallBoxOrItemCount += it.qty;
+        }
+      }
+    }
+
+    return {
+      bulkyItemCount,
+      largeBoxCount,
+      mediumBoxCount,
+      smallBoxOrItemCount,
+      totalBoxCount,
+      activeRoomCount: activeRooms.size,
+    };
+  } catch {
+    return null;
+  }
 }

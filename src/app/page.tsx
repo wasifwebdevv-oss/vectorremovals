@@ -63,7 +63,7 @@ const WHY_US = [
   {
     icon: Globe,
     title: "Scotland, London & Partner UK",
-    desc: "Instant fixed booking in Central Belt Scotland (EH, G, FK, KY) & Greater London, plus UK-wide partner dispatch >150 miles.",
+    desc: "Instant fixed booking in Central Belt Scotland (EH, G, FK, KY) & Greater London for any UK distance, plus Nationwide Partner Dispatch.",
   },
   {
     icon: Award,
@@ -128,10 +128,10 @@ export default function HomePage() {
 
             <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 text-sm text-slate-100">
               {[
-                "Instant Online Quotes (From £465)",
-                "15%–20% Refundable Card Hold",
+                "Instant Online Quotes (From £275)",
+                "Fixed Stair Fee • £0/Room",
                 "£50,000 Goods in Transit",
-                "Scotland, London & UK Partner Dispatch",
+                "Dedicated Local Crew Dispatch",
               ].map((item) => (
                 <span key={item} className="inline-flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-brand-orange shrink-0" />
@@ -230,10 +230,11 @@ export default function HomePage() {
                 Complete Home, Flat & Office Relocation Support
               </h2>
               <p className="text-base leading-relaxed text-slate-600">
-                From Studio & 1-Bed moves on a 3.5t Luton van (from £465) to
-                full 3-Bed family homes with Full Packing (+£250–£450), £35/item
-                furniture dismantling, and Pre-Move Clearance, every crew is
-                dispatched with padded blankets and tools included.
+                From Studio & 1-Bed moves on a 3.5t Luton van (from £275 with 5
+                bulky items included) to 2-Bed (£375, 7 bulky) and 3-Bed (£500,
+                9 bulky) homes with Full Packing (+£250–£450) and £35/item
+                dismantling — every move runs with a dedicated crew and fixed
+                stair pricing.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link

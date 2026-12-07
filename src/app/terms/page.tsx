@@ -33,8 +33,8 @@ export default function TermsPage() {
               inventory builder receive a fixed quote based on declared items,
               access levels, and selected add-ons (packing, dismantling, or
               clearance). 4+ bedroom properties, specialist heavy items
-              (&gt;100kg), or nationwide routes over 150 miles are finalised via
-              coordinator review. A 15%–20% refundable Stripe card
+              (&gt;100kg), or moves starting outside our instant pickup zones
+              are finalised via coordinator review. A 15%–20% refundable Stripe card
               pre-authorisation hold reserves your booking slot (£0 charged if
               a crew is unavailable), with the remaining 80%–85% due on move
               day.

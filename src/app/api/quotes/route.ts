@@ -59,6 +59,7 @@ export async function POST(request: Request) {
     const customSummary = [
       data.isCustomQuote ? "Custom Quote (Circuit Breaker)" : null,
       data.distanceMiles !== undefined ? `Distance: ${data.distanceMiles} mi` : null,
+      data.roomCount !== undefined ? `Rooms: ${data.roomCount} (£0/room)` : null,
       data.circuitBreakerReasons?.length
         ? `Triggers: ${data.circuitBreakerReasons.join("; ")}`
         : null,

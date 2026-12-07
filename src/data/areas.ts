@@ -154,9 +154,9 @@ export const UK_AREAS: AreaPageData[] = [
     slug: "nationwide",
     name: "Nationwide UK Moves",
     region: "England, Scotland & Wales • Partner Dispatch",
-    headline: "Dedicated Long-Distance UK Removals (Over 150 Miles & UK-Wide)",
+    headline: "Dedicated Long-Distance UK Removals (UK-Wide Partner Dispatch)",
     intro:
-      "Moving over 150 miles or outside Central Scotland and Greater London? Enter your route and inventory once in our quote builder — you unlock an instant guide estimate and our Nationwide Partner Network assigns a dedicated truck and fixed dispatch price.",
+      "Moving across the UK or starting outside Central Scotland and Greater London? Enter your route and inventory once in our quote builder — moves from Scotland or London calculate straight online at any distance, and other UK postcodes dispatch via our Nationwide Partner Network.",
     postcodes: "Manchester, Birmingham, Leeds, Bristol, Cardiff, Newcastle & all UK",
     highlights: [
       "Direct dedicated trucks — never mixed part-load delays",

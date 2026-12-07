@@ -35,12 +35,12 @@ export const MOVE_TYPE_CARDS: MoveTypeOption[] = [
     title: "Studio & 1-Bed Moves",
     subtitle: "Studios, flat shares & 1-bed homes",
     description:
-      "Fast fixed-price moves with 2 trained movers and a 3.5t Luton box van (up to 18 m³) stocked with transit blankets and straps.",
-    priceFrom: "From £465",
+      "Fast fixed-price moves with 2 trained movers and a 3.5t Luton box van (up to 18 m³) including up to 5 bulky items.",
+    priceFrom: "From £275",
     bullets: [
       "2 uniformed movers + 1 Luton 3.5t",
-      "Up to 18 m³ • 20% refundable card hold",
-      "Stair access priced upfront",
+      "Includes 5 bulky items (+£35 extra)",
+      "20% refundable hold • £0/room fee",
     ],
   },
   {
@@ -48,12 +48,12 @@ export const MOVE_TYPE_CARDS: MoveTypeOption[] = [
     title: "2-Bed Home Removal",
     subtitle: "2-bedroom flats, terraces & houses",
     description:
-      "Complete door-to-door removals up to 25 m³ with Luton / Maxi capacity, optional full packing (+£350), and £35/item dismantling.",
-    priceFrom: "From £785",
+      "Complete door-to-door removals up to 25 m³ with Luton / Maxi capacity, 7 bulky items included, and optional packing.",
+    priceFrom: "From £375",
     popular: true,
     bullets: [
       "2–3 crew + Luton / Maxi up to 25 m³",
-      "18% refundable Stripe card hold",
+      "Includes 7 bulky items (+£35 extra)",
       "£50,000 Goods in Transit cover",
     ],
   },
@@ -62,20 +62,20 @@ export const MOVE_TYPE_CARDS: MoveTypeOption[] = [
     title: "3-Bed House Removal",
     subtitle: "Full 3-bedroom family homes",
     description:
-      "Multi-room capacity up to 35 m³ with a 3-person crew and either two Luton 3.5t vans or a 7.5t tail-lift lorry for single-trip moves.",
-    priceFrom: "From £1,195",
+      "Multi-room capacity up to 35 m³ with a 3-person crew, 2 Luton vans or 7.5t lorry, and up to 9 bulky items included.",
+    priceFrom: "From £500",
     bullets: [
       "3 crew + 2 Lutons or 7.5t lorry (35 m³)",
-      "15% refundable card hold at booking",
-      "Optional Full Packing (+£450)",
+      "Includes 9 bulky items (+£35 extra)",
+      "15% booking hold • Optional Full Pack",
     ],
   },
   {
     id: "commercial",
     title: "4+ Bed & Office / UK",
-    subtitle: "Large homes, offices & UK >150 mi",
+    subtitle: "Large homes, offices & Nationwide UK",
     description:
-      "Bespoke fixed survey quotes for 4+ bed properties, commercial offices, heavy pianos/safes, and UK partner dispatch over 150 miles.",
+      "Bespoke fixed survey quotes for 4+ bed properties, commercial offices, heavy pianos/safes, and partner pickups outside Scotland & London.",
     priceFrom: "Bespoke Fixed Quote",
     bullets: [
       "Fast video or business move survey",
@@ -96,9 +96,9 @@ export const CORE_SERVICES: ServiceItem[] = [
     image: "/images/service-home.jpg",
     quoteType: "2bed",
     bullets: [
-      "From £785 (2-Bed, up to 25 m³) & £1,195 (3-Bed, up to 35 m³)",
+      "From £375 (2-Bed, 7 bulky included) & £500 (3-Bed, 9 bulky included)",
       "4+ bed homes handled via fast video survey",
-      "Stair levels & long-carry captured upfront — no surprises",
+      "Fixed Stair Fee — No Hourly Stair Meter",
       "Protected by £50,000 Goods in Transit cover",
     ],
   },
@@ -106,16 +106,16 @@ export const CORE_SERVICES: ServiceItem[] = [
     slug: "flat-removals",
     title: "Studio & 1-Bed Flat Moves",
     shortDesc:
-      "Purpose-built 18 m³ Luton tail-lift moves from £465 with 2 experienced movers who handle stairs and lift bookings smoothly.",
+      "Purpose-built 18 m³ Luton tail-lift moves from £275 with 2 experienced movers who handle stairs and lift bookings smoothly.",
     fullDesc:
-      "Instead of squeezing your flat into an undersized short-wheelbase van, every Studio & 1-Bed booking starts with a square-bodied Luton 3.5t van and 2 trained movers so everything loads in one smooth trip.",
+      "Instead of squeezing your flat into an undersized short-wheelbase van, every Studio & 1-Bed booking starts with a square-bodied Luton 3.5t van and 2 trained movers (from £275 Fixed Tier or £100 callout + £35/bulky in Manual Builder) so everything loads in one smooth trip.",
     image: "/images/hero-movers.jpg",
     quoteType: "studio-1bed",
     bullets: [
-      "Fixed baseline from £465 including 2 movers + Luton 3.5t",
-      "20% refundable card hold — remaining 80% paid on move day",
+      "Fixed baseline from £275 including 5 bulky items (£250 manual floor)",
+      "20% Vecto booking hold — remaining 80% paid to crew on move day",
       "Built for tenements, city blocks & narrow staircases",
-      "Instant online quotes across Central Scotland & London",
+      "Instant online Stripe booking across Central Belt Scotland & Greater London",
     ],
   },
   {
@@ -154,9 +154,9 @@ export const CORE_SERVICES: ServiceItem[] = [
     slug: "long-distance-specialist",
     title: "Long Distance & Specialist Items",
     shortDesc:
-      "Dedicated UK moves over 150 miles via Nationwide Partner Dispatch plus bespoke video surveys for pianos, safes & marble.",
+      "Dedicated long-distance UK moves across England, Scotland & Wales plus bespoke video surveys for pianos, safes & marble.",
     fullDesc:
-      "Moving between Edinburgh, Glasgow, London, Manchester, or anywhere over 150 miles? Or transporting uprights, grand pianos, safes, or marble tables over 100kg? Our engine routes bespoke & long-haul loads directly to senior coordinators for an accurate fixed plan.",
+      "Moving between Edinburgh, Glasgow, London, Manchester, or anywhere across Great Britain? Or transporting uprights, grand pianos, safes, or marble tables over 100kg? Routes from Scotland or London price instantly at any mileage, and bespoke loads go straight to senior coordinators.",
     image: "/images/hero-movers.jpg",
     quoteType: "3bed",
     bullets: [
@@ -191,10 +191,10 @@ export const VAN_SIZE_GUIDE: VanGuideItem[] = [
     idealFor: "Studio & 1-bedroom flats",
     capacity: "Up to 18 m³ • 2 Uniformed Crew",
     dimensions: "Tail-lift box body • Single-trip 1-bed capacity",
-    rateFrom: "From £465",
+    rateFrom: "From £275",
     highlights: [
-      "20% refundable Stripe card hold",
-      "Fits sofa, bed, white goods & ~35 boxes",
+      "Or Manual Builder: £100 callout + £35/bulky (£250 floor)",
+      "Boxes: £4 Large • £3 Medium • £2 Small",
       "Quilted blankets, straps & £50k cover",
     ],
   },
@@ -202,13 +202,13 @@ export const VAN_SIZE_GUIDE: VanGuideItem[] = [
     id: "maxi-25",
     name: "Luton / Maxi Allocation",
     idealFor: "2-bedroom flats & terraced houses",
-    capacity: "Up to 25 m³ • 2–3 Uniformed Crew",
+    capacity: "Up to 25 m³ • Includes 7 Bulky Items",
     dimensions: "Extended high-volume Luton / multi-van fit",
-    rateFrom: "From £785",
+    rateFrom: "From £375",
     popular: true,
     highlights: [
-      "18% refundable Stripe card hold",
-      "Hydraulic tail lift for heavy appliances",
+      "Or Manual Builder: £130 callout + £35/bulky",
+      "Fixed Stair Fee — No Hourly Stair Meter",
       "Optional Full Packing upgrade (+£350)",
     ],
   },
@@ -216,12 +216,12 @@ export const VAN_SIZE_GUIDE: VanGuideItem[] = [
     id: "lorry-35",
     name: "2× Luton or 7.5t Lorry",
     idealFor: "3-bedroom family homes",
-    capacity: "Up to 35 m³ • 3 Uniformed Crew",
+    capacity: "Up to 35 m³ • Includes 9 Bulky Items",
     dimensions: "Dual Luton fleet or single 7.5t tail-lift truck",
-    rateFrom: "From £1,195",
+    rateFrom: "From £500",
     highlights: [
-      "15% refundable Stripe card hold",
-      "Built for full 3-bed single-trip moves",
+      "Or Manual Builder: £185 callout + £35/bulky",
+      "15% refundable Stripe hold in Scotland",
       "Optional Full Packing (+£450) & dismantling",
     ],
   },
@@ -235,7 +235,7 @@ export const VAN_SIZE_GUIDE: VanGuideItem[] = [
     highlights: [
       "Dedicated senior move coordinator",
       "Pianos, safes & >100kg items supported",
-      "Nationwide UK >150 mile partner dispatch",
+      "Nationwide UK Partner Dispatch available",
     ],
   },
 ];

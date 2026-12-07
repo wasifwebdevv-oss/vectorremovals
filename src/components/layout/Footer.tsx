@@ -103,17 +103,17 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
                 <Link href="/quote?type=studio-1bed" className="hover:text-brand-orange transition-colors">
-                  Studio & 1-Bed Moves (From £465)
+                  Studio & 1-Bed Moves (From £275)
                 </Link>
               </li>
               <li>
                 <Link href="/quote?type=2bed" className="hover:text-brand-orange transition-colors">
-                  2-Bed Home Removals (From £785)
+                  2-Bed Home Removals (From £375)
                 </Link>
               </li>
               <li>
                 <Link href="/quote?type=3bed" className="hover:text-brand-orange transition-colors">
-                  3-Bed House Removals (From £1,195)
+                  3-Bed House Removals (From £500)
                 </Link>
               </li>
               <li>

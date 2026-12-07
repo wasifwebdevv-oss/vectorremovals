@@ -28,13 +28,19 @@ import {
   INVENTORY_CATALOG_BY_ID,
   INVENTORY_CATALOG_ITEMS,
   ROOM_CATEGORIES,
+  classifyCustomItemPricing,
   formatInventoryTextSummary,
   type CustomInventoryEntry,
   type InventoryCatalogItem,
   type InventoryEntry,
+  type InventoryPricingCounts,
   type InventorySummaryMetrics,
   type RoomId,
 } from "@/config/inventoryCatalog";
+import {
+  INVENTORY_PRICING_V21,
+  type PricingMode,
+} from "@/config/quotePricing";
 import {
   CustomItemDialog,
   ItemDimensionsDialog,
@@ -56,6 +62,11 @@ export interface InventoryPickerStepProps {
   presetLabel: string;
   usePresetList: boolean;
   onTogglePresetList: (next: boolean) => void;
+  pricingMode: PricingMode;
+  onChangePricingMode: (next: PricingMode) => void;
+  roomCount: number;
+  onChangeRoomCount: (next: number) => void;
+  inventoryPricingCounts: InventoryPricingCounts;
   inventory: Record<string, InventoryEntry>;
   customItems: CustomInventoryEntry[];
   metrics: InventorySummaryMetrics;
@@ -86,6 +97,11 @@ export function InventoryPickerStep({
   presetLabel,
   usePresetList,
   onTogglePresetList,
+  pricingMode,
+  onChangePricingMode,
+  roomCount,
+  onChangeRoomCount,
+  inventoryPricingCounts,
   inventory,
   customItems,
   metrics,
@@ -186,6 +202,17 @@ export function InventoryPickerStep({
               }`}
             >
               {item.name}
+            </span>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+              {item.pricingClass === "bulky"
+                ? pricingMode === "fixed"
+                  ? `Bulky (+£${INVENTORY_PRICING_V21.bulkyItemGbp} if extra)`
+                  : `Bulky (£${INVENTORY_PRICING_V21.bulkyItemGbp})`
+                : item.pricingClass === "large-box"
+                ? `£${INVENTORY_PRICING_V21.largeBoxGbp.toFixed(2)}`
+                : item.pricingClass === "medium-box"
+                ? `£${INVENTORY_PRICING_V21.mediumBoxGbp.toFixed(2)}`
+                : `£${INVENTORY_PRICING_V21.smallBoxOrItemGbp.toFixed(2)}`}
             </span>
             {item.isSpecialtyHeavy && (
               <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">
@@ -336,6 +363,87 @@ export function InventoryPickerStep({
         </div>
       </div>
 
+      {/* Pricing Mode Toggle + Operational Room Count Input (£0/room) */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+        <div className="md:col-span-7 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-brand-purple">
+              Quote Mode (Identical Parity On Standard Loads)
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onChangePricingMode("fixed")}
+              className={`rounded-lg border px-3 py-2 text-left transition ${
+                pricingMode === "fixed"
+                  ? "border-brand-purple bg-brand-purple text-white shadow-xs"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-purple/40"
+              }`}
+            >
+              <p className="text-xs font-bold">Fixed-Tier Package</p>
+              <p
+                className={`text-[11px] ${
+                  pricingMode === "fixed" ? "text-slate-200" : "text-slate-500"
+                }`}
+              >
+                £275 / £375 / £500 (5 / 7 / 9 bulky included)
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangePricingMode("manual")}
+              className={`rounded-lg border px-3 py-2 text-left transition ${
+                pricingMode === "manual"
+                  ? "border-brand-orange bg-brand-orange text-white shadow-xs"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-orange/40"
+              }`}
+            >
+              <p className="text-xs font-bold">Manual Inventory Builder</p>
+              <p
+                className={`text-[11px] ${
+                  pricingMode === "manual" ? "text-orange-50" : "text-slate-500"
+                }`}
+              >
+                Callout + £35/bulky (£250 min floor)
+              </p>
+            </button>
+          </div>
+        </div>
+
+        <div className="md:col-span-5 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-purple">
+              Rooms Moving
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              For van &amp; crew sizing only — <strong>£0 per room</strong> (&gt;6 rooms triggers survey)
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              aria-label="Decrease room count"
+              onClick={() => onChangeRoomCount(Math.max(1, roomCount - 1))}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <span className="w-8 text-center font-heading text-sm font-extrabold text-brand-purple">
+              {roomCount}
+            </span>
+            <button
+              type="button"
+              aria-label="Increase room count"
+              onClick={() => onChangeRoomCount(Math.min(12, roomCount + 1))}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-brand-purple bg-brand-purple text-white hover:bg-brand-purple-light"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Two-column AnyVan Inventory Layout */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
         {/* LEFT COLUMN (8 cols): Room Tabs / Accordions + Items + Search */}
@@ -473,6 +581,15 @@ export function InventoryPickerStep({
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-brand-purple">
                           {custom.name}
+                        </span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                          {(() => {
+                            const cls = classifyCustomItemPricing(custom);
+                            if (cls === "bulky") return `£${INVENTORY_PRICING_V21.bulkyItemGbp}`;
+                            if (cls === "large-box") return `£${INVENTORY_PRICING_V21.largeBoxGbp.toFixed(2)}`;
+                            if (cls === "medium-box") return `£${INVENTORY_PRICING_V21.mediumBoxGbp.toFixed(2)}`;
+                            return `£${INVENTORY_PRICING_V21.smallBoxOrItemGbp.toFixed(2)}`;
+                          })()}
                         </span>
                         {custom.isSpecialtyHeavy && (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
@@ -659,6 +776,11 @@ export function InventoryPickerStep({
                 </p>
                 <p className="text-xs text-slate-500">
                   Approx. volume: <strong>{metrics.totalVolumeM3} m³</strong>
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Bulky: <strong>{inventoryPricingCounts.bulkyItemCount}/14</strong> • Boxes:{" "}
+                  <strong>{inventoryPricingCounts.totalBoxCount}/70</strong> • Rooms:{" "}
+                  <strong>{roomCount}/6</strong>
                 </p>
               </div>
               <button

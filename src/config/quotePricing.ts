@@ -1,5 +1,5 @@
-// Master Pricing & Regional Configuration (2026 UK Vecto Removals Spec)
-// Tweak tier base rates, tiered deposits/commissions, distance bands, surcharges, and multipliers here.
+// Master Pricing & Regional Configuration (v2.1 Unified House Removals Spec)
+// Tweak tier base/callout rates, bulky allowances, distance rate, and multipliers here.
 
 export type PropertySizeId =
   | "studio-1bed"
@@ -9,6 +9,12 @@ export type PropertySizeId =
   | "commercial";
 
 export type InstantTierId = "studio-1bed" | "2bed" | "3bed";
+
+export type PricingMode = "fixed" | "manual";
+
+export type RoutingChannel =
+  | "instant_stripe"
+  | "custom_circuit_breaker";
 
 export type AccessLevelId =
   | "ground-or-lift"
@@ -25,13 +31,18 @@ export interface PricingTierConfig {
   vanSizeSlug: string;
   helpersSlug: string;
   volumeCapM3: number;
-  baseRate: number;
-  commissionRate: number; // Upfront Stripe Pre-Auth deposit % (= Vecto platform commission)
+  baseRate: number; // Option A: Fixed-Tier core base
+  includedBulkyItems: number; // Option A: included bulky allowance (5 / 7 / 9)
+  manualCalloutBase: number; // Option B: Vehicle callout base (100 / 130 / 185)
+  defaultRooms: number; // Operational default room count for the tier
+  commissionRate: number; // Upfront Stripe Pre-Auth Agency Booking Fee %
   packingFee: number; // Full Packing Service + Materials
-  distance16To50: number;
-  distance51To150: number;
+  distanceRatePerMile: number; // Flat marginal rate for miles 16–150
+  distance16To50: number; // Legacy alias kept equal to distanceRatePerMile
+  distance51To150: number; // Legacy alias kept equal to distanceRatePerMile
   stairs1To2: number;
   stairs3Plus: number;
+  pplFeePerBuyerGbp: number; // London Semi-Exclusive 2-Buyer Pay-Per-Lead guide fee
 }
 
 export interface PropertyOption {
@@ -55,52 +66,80 @@ export const PRICING_TIERS: Record<InstantTierId, PricingTierConfig> = {
   "studio-1bed": {
     id: "studio-1bed",
     label: "Studio / 1-Bed Flat",
-    subtitle: "2 Crew + 1 Luton Van (3.5t) • Up to 18 m³",
+    subtitle: "2 Crew + 1 Luton Van (3.5t) • Includes 5 Bulky Items",
     vehicleLabel: "2 Crew + 1 Luton Van (3.5t)",
     vanSizeSlug: "luton-van",
     helpersSlug: "driver-1-helper",
     volumeCapM3: 18,
-    baseRate: 465,
+    baseRate: 275,
+    includedBulkyItems: 5,
+    manualCalloutBase: 100,
+    defaultRooms: 3,
     commissionRate: 0.2,
     packingFee: 250,
-    distance16To50: 2.2,
-    distance51To150: 2.6,
+    distanceRatePerMile: 1.8,
+    distance16To50: 1.8,
+    distance51To150: 1.8,
     stairs1To2: 60,
     stairs3Plus: 120,
+    pplFeePerBuyerGbp: 26,
   },
   "2bed": {
     id: "2bed",
     label: "2-Bed Flat / House",
-    subtitle: "2–3 Crew + Luton / Maxi Van • Up to 25 m³",
+    subtitle: "2–3 Crew + Luton / Maxi Van • Includes 7 Bulky Items",
     vehicleLabel: "2–3 Crew + Luton / Maxi Van",
     vanSizeSlug: "luton-van",
     helpersSlug: "driver-2-helpers",
     volumeCapM3: 25,
-    baseRate: 785,
+    baseRate: 375,
+    includedBulkyItems: 7,
+    manualCalloutBase: 130,
+    defaultRooms: 4,
     commissionRate: 0.18,
     packingFee: 350,
-    distance16To50: 2.2,
-    distance51To150: 2.6,
+    distanceRatePerMile: 1.8,
+    distance16To50: 1.8,
+    distance51To150: 1.8,
     stairs1To2: 60,
     stairs3Plus: 120,
+    pplFeePerBuyerGbp: 34,
   },
   "3bed": {
     id: "3bed",
     label: "3-Bed House",
-    subtitle: "3 Crew + 2 Lutons or 7.5t Lorry • Up to 35 m³",
+    subtitle: "3 Crew + 2 Lutons or 7.5t Lorry • Includes 9 Bulky Items",
     vehicleLabel: "3 Crew + 2 Lutons or 7.5t Lorry",
     vanSizeSlug: "multi-van",
     helpersSlug: "driver-2-helpers",
     volumeCapM3: 35,
-    baseRate: 1195,
+    baseRate: 500,
+    includedBulkyItems: 9,
+    manualCalloutBase: 185,
+    defaultRooms: 5,
     commissionRate: 0.15,
     packingFee: 450,
-    distance16To50: 3.0,
-    distance51To150: 3.5,
+    distanceRatePerMile: 2.4,
+    distance16To50: 2.4,
+    distance51To150: 2.4,
     stairs1To2: 90,
     stairs3Plus: 180,
+    pplFeePerBuyerGbp: 42,
   },
 };
+
+export const INVENTORY_PRICING_V21 = {
+  bulkyItemGbp: 35, // Extra bulky item above fixed tier allowance (or per bulky in Manual mode)
+  largeBoxGbp: 4,
+  mediumBoxGbp: 3,
+  smallBoxOrItemGbp: 2,
+  manualMinimumFloorGbp: 250, // Minimum Step 1 floor in Manual mode
+  roomServiceChargePerRoomGbp: 0, // Operational sizing / >6 room breaker only
+  maxRoomsInstant: 6,
+  maxBulkyItemsInstant: 14,
+  maxBoxesInstant: 70,
+  londonPplFourBedFeeGbp: 50,
+} as const;
 
 export const PROPERTY_OPTIONS: PropertyOption[] = [
   {
@@ -151,10 +190,7 @@ export const PROPERTY_OPTIONS: PropertyOption[] = [
 ];
 
 export const DISTANCE_PRICING = {
-  includedMiles: 15, // 0–15 miles included (£0)
-  midTierMaxMiles: 50, // 16–50 miles
-  longTierMaxMiles: 150, // 51–150 miles
-  circuitBreakerOverMiles: 150, // > 150 miles routes to Long-Distance Custom Quote
+  includedMiles: 15, // 0–15 miles included (£0); flat marginal rate for 16+ miles (no upper mileage cap)
 } as const;
 
 export const ACCESS_LEVEL_OPTIONS: AccessLevelOption[] = [
@@ -187,8 +223,8 @@ export const EXTRAS_PRICING = {
 } as const;
 
 export const PEAK_MULTIPLIERS = {
-  standard: 1.0, // Mon–Thu & Sun
-  peakDay: 1.15, // Friday, Saturday, or Last Day of Month
+  standard: 1.0, // Mon–Thu
+  peakDay: 1.15, // Friday, Saturday, Sunday, or Last Day of Month
   shortNotice: 1.2, // Move date 2–6 days away (capped via Math.max, never stacked)
   shortNoticeThresholdDays: 7,
   minInstantNoticeDays: 2, // < 48 hours triggers Urgent WhatsApp / Phone Slot Check

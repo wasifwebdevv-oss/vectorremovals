@@ -119,6 +119,16 @@ export const quoteSubmissionSchema = z.object({
   inventoryItemCount: z.number().int().min(0).max(500).optional().default(0),
   inventoryVolumeM3: z.number().min(0).max(500).optional(),
   inventoryJson: z.string().max(15000).optional(),
+  pricingMode: z.enum(["fixed", "manual"]).optional().default("fixed"),
+  roomCount: z.number().int().min(0).max(30).optional(),
+  bulkyItemCount: z.number().int().min(0).max(200).optional(),
+  largeBoxCount: z.number().int().min(0).max(500).optional(),
+  mediumBoxCount: z.number().int().min(0).max(500).optional(),
+  smallBoxOrItemCount: z.number().int().min(0).max(500).optional(),
+  totalBoxCount: z.number().int().min(0).max(500).optional(),
+  routingChannel: z
+    .enum(["instant_stripe", "custom_circuit_breaker"])
+    .optional(),
   packageTier: z.enum(["standard", "plus", "premium"]).optional().default("standard"),
   pickupLongCarry: z.boolean().optional().default(false),
   dropoffLongCarry: z.boolean().optional().default(false),

@@ -17,7 +17,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "How much is the booking deposit and how does the refundable hold work?",
     answer:
-      "You only place a small refundable card pre-authorisation hold via Stripe to reserve your crew: 20% for Studio / 1-Bed moves, 18% for 2-Bed homes, and 15% for 3-Bed houses. No money is permanently charged upfront until your crew dispatch is confirmed, and if a crew is unavailable for your slot the hold is released automatically at £0 cost. The remaining 80%–85% balance is paid on move day.",
+      "Across both Central Belt Scotland and East & Greater London, you reserve your dedicated crew via a Stripe card pre-authorisation hold for Vecto's Agency Booking Fee (20% for 1-Bed, 18% for 2-Bed, 15% for 3-Bed) with the remaining 80%–85% paid directly to your Operating Partner on move day (£0 fee if released before dispatch confirmation).",
   },
   {
     question: "Are my belongings insured during the move?",
@@ -47,7 +47,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "How do weekend, end-of-month, and short-notice rates work?",
     answer:
-      "To keep weekday prices super competitive, high-demand Fridays, Saturdays, and last-day-of-month slots carry a transparent 1.15x peak rate, and short-notice moves within 2–6 days carry a 1.20x urgency rate. Crucially, multipliers are never stacked — only the single higher adjustment ever applies.",
+      "To keep weekday prices super competitive, high-demand Fridays, Saturdays, Sundays, and last-day-of-month slots carry a transparent 1.15x peak rate, and short-notice moves within 2–6 days carry a 1.20x urgency rate. Crucially, multipliers are never stacked — only the single higher adjustment (capped at 1.20x) ever applies.",
   },
   {
     question: "Do you also clear unwanted furniture before moving day?",

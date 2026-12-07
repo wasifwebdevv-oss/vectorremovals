@@ -22,6 +22,7 @@ import {
   isValidUkPostcodeOrOutcode,
   normalizeUkPostcode,
 } from "@/lib/quoteCalculator";
+import { summarizeInventoryJsonForPricing } from "@/config/inventoryCatalog";
 import {
   PROPERTY_OPTIONS,
   type AccessLevelId,
@@ -57,6 +58,13 @@ const checkoutSchema = z.object({
   inventoryVolumeM3: z.number().min(0).max(500).optional(),
   inventorySummary: z.string().trim().max(4000).optional(),
   inventoryJson: z.string().max(15000).optional(),
+  pricingMode: z.enum(["fixed", "manual"]).optional().default("fixed"),
+  roomCount: z.number().int().min(0).max(30).optional(),
+  bulkyItemCount: z.number().int().min(0).max(200).optional(),
+  largeBoxCount: z.number().int().min(0).max(500).optional(),
+  mediumBoxCount: z.number().int().min(0).max(500).optional(),
+  smallBoxOrItemCount: z.number().int().min(0).max(500).optional(),
+  totalBoxCount: z.number().int().min(0).max(500).optional(),
   termsAccepted: z.literal(true, {
     errorMap: () => ({
       message: "Please confirm your property size and access details are accurate.",
@@ -128,7 +136,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Recompute all pricing strictly on the server
+    // Recompute all pricing strictly on the server from inventory & v2.1 rules
+    const parsedCounts = summarizeInventoryJsonForPricing(data.inventoryJson);
     const resolvedPackageTier =
       data.packageTier ?? (data.fullPacking ? "premium" : "standard");
     const calc = calculateFunnelQuote({
@@ -136,6 +145,14 @@ export async function POST(request: Request) {
       toPostcode,
       distanceMiles: data.distanceMiles,
       propertySize: data.propertySize as PropertySizeId,
+      pricingMode: data.pricingMode,
+      roomCount: data.roomCount,
+      bulkyItemCount: parsedCounts?.bulkyItemCount ?? data.bulkyItemCount,
+      largeBoxCount: parsedCounts?.largeBoxCount ?? data.largeBoxCount,
+      mediumBoxCount: parsedCounts?.mediumBoxCount ?? data.mediumBoxCount,
+      smallBoxOrItemCount:
+        parsedCounts?.smallBoxOrItemCount ?? data.smallBoxOrItemCount,
+      totalBoxCount: parsedCounts?.totalBoxCount ?? data.totalBoxCount,
       pickupAccess: data.pickupAccess as AccessLevelId,
       pickupLongCarry: data.pickupLongCarry,
       dropoffAccess: data.dropoffAccess as AccessLevelId,

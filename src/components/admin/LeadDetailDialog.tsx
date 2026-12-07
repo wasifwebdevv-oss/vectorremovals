@@ -33,6 +33,7 @@ import {
   ROOM_CATEGORIES,
   calculateInventoryMetrics,
   formatInventoryTextSummary,
+  summarizeInventoryForPricing,
   type CustomInventoryEntry,
   type InventoryEntry,
   type RoomId,
@@ -403,6 +404,11 @@ export function LeadDetailDialog({
     [inventory, customItems]
   );
 
+  const inventoryPricingCounts = useMemo(
+    () => summarizeInventoryForPricing(inventory, customItems),
+    [inventory, customItems]
+  );
+
   const effectiveVolumeForCalc = useMemo(() => {
     if (inventoryMetrics.totalItems > 0) return inventoryMetrics.totalVolumeM3;
     if (!inventoryModified && lead?.inventoryVolumeM3 && lead.inventoryVolumeM3 > 0) {
@@ -418,6 +424,11 @@ export function LeadDetailDialog({
       toPostcode: toPostcode || "EH1",
       distanceMiles: Number.isFinite(miles) && miles >= 0 ? miles : 10,
       propertySize: moveType,
+      bulkyItemCount: inventoryPricingCounts.bulkyItemCount,
+      largeBoxCount: inventoryPricingCounts.largeBoxCount,
+      mediumBoxCount: inventoryPricingCounts.mediumBoxCount,
+      smallBoxOrItemCount: inventoryPricingCounts.smallBoxOrItemCount,
+      totalBoxCount: inventoryPricingCounts.totalBoxCount,
       pickupAccess: fromFloor,
       pickupLongCarry,
       dropoffAccess: toFloor,
@@ -436,6 +447,7 @@ export function LeadDetailDialog({
     fromPostcode,
     toPostcode,
     moveType,
+    inventoryPricingCounts,
     fromFloor,
     pickupLongCarry,
     toFloor,
