@@ -8,6 +8,7 @@ import {
 import {
   createLocalQuoteLead,
   generateLocalReferenceCode,
+  getLocalQuoteLeadById,
   isLocalDevJsonStoreEnabled,
   updateLocalQuoteLead,
 } from "@/server/db/localDevStore";
@@ -30,6 +31,7 @@ import {
 } from "@/config/quotePricing";
 
 const checkoutSchema = z.object({
+  existingLeadId: z.string().trim().max(80).optional(),
   fullName: z.string().trim().min(2, "Please enter your full name").max(120),
   phone: z.string().trim().min(7, "Please enter a valid UK phone number").max(30),
   email: z.string().trim().email("Please enter a valid email address").max(160),
@@ -60,6 +62,7 @@ const checkoutSchema = z.object({
   inventoryJson: z.string().max(15000).optional(),
   pricingMode: z.enum(["fixed", "manual"]).optional().default("fixed"),
   roomCount: z.number().int().min(0).max(30).optional(),
+  extraVans: z.number().int().min(0).max(3).optional().default(0),
   bulkyItemCount: z.number().int().min(0).max(200).optional(),
   largeBoxCount: z.number().int().min(0).max(500).optional(),
   mediumBoxCount: z.number().int().min(0).max(500).optional(),
@@ -147,6 +150,7 @@ export async function POST(request: Request) {
       propertySize: data.propertySize as PropertySizeId,
       pricingMode: data.pricingMode,
       roomCount: data.roomCount,
+      extraVans: data.extraVans,
       bulkyItemCount: parsedCounts?.bulkyItemCount ?? data.bulkyItemCount,
       largeBoxCount: parsedCounts?.largeBoxCount ?? data.largeBoxCount,
       mediumBoxCount: parsedCounts?.mediumBoxCount ?? data.mediumBoxCount,
@@ -223,6 +227,9 @@ export async function POST(request: Request) {
       needsStorage: false,
       specialInstructions: [
         `Distance: ${data.distanceMiles} mi | Peak rule: ${calc.peakReason}`,
+        calc.extraVans > 0
+          ? `Extra Vans Added: +${calc.extraVans} Luton van & mover (+£${calc.extraVanFee})`
+          : null,
         data.inventoryItemCount !== undefined
           ? `Inventory: ${data.inventoryItemCount} items (~${data.inventoryVolumeM3 ?? calc.effectiveVolumeM3} m³)`
           : null,
@@ -270,24 +277,52 @@ export async function POST(request: Request) {
 
     try {
       if (isLocalDevJsonStoreEnabled()) {
-        referenceCode = generateLocalReferenceCode();
-        const lead = createLocalQuoteLead({
-          referenceCode,
-          ...quoteLeadData,
-        });
-        leadId = lead.id;
-        await notifyNewQuoteLead(lead);
-      } else {
-        await ensureDatabaseReady();
-        referenceCode = await generateReferenceCode();
-        const lead = await prisma.quoteLead.create({
-          data: {
+        const existingLocal = data.existingLeadId
+          ? getLocalQuoteLeadById(data.existingLeadId)
+          : null;
+        if (existingLocal) {
+          const updatedLocal = updateLocalQuoteLead(existingLocal.id, quoteLeadData);
+          if (updatedLocal) {
+            referenceCode = updatedLocal.referenceCode;
+            leadId = updatedLocal.id;
+          } else {
+            referenceCode = existingLocal.referenceCode;
+            leadId = existingLocal.id;
+          }
+        } else {
+          referenceCode = generateLocalReferenceCode();
+          const lead = createLocalQuoteLead({
             referenceCode,
             ...quoteLeadData,
-          },
-        });
-        leadId = lead.id;
-        await notifyNewQuoteLead(lead);
+          });
+          leadId = lead.id;
+          await notifyNewQuoteLead(lead);
+        }
+      } else {
+        await ensureDatabaseReady();
+        const existingRemote = data.existingLeadId
+          ? await prisma.quoteLead.findUnique({
+              where: { id: data.existingLeadId },
+            })
+          : null;
+        if (existingRemote) {
+          const updatedRemote = await prisma.quoteLead.update({
+            where: { id: existingRemote.id },
+            data: quoteLeadData,
+          });
+          referenceCode = updatedRemote.referenceCode;
+          leadId = updatedRemote.id;
+        } else {
+          referenceCode = await generateReferenceCode();
+          const lead = await prisma.quoteLead.create({
+            data: {
+              referenceCode,
+              ...quoteLeadData,
+            },
+          });
+          leadId = lead.id;
+          await notifyNewQuoteLead(lead);
+        }
       }
     } catch (dbErr) {
       console.warn("[api/stripe/checkout] Non-fatal DB save error:", dbErr);

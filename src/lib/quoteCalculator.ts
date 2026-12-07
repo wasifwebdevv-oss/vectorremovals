@@ -3,6 +3,7 @@ import {
   ALLOWED_PICKUP_PREFIXES,
   DEFAULT_VOLUME_BY_PROPERTY_SIZE,
   DISTANCE_PRICING,
+  EXTRA_VAN_PRICING,
   EXTRAS_PRICING,
   INVENTORY_PRICING_V21,
   LONG_CARRY_SURCHARGE_GBP,
@@ -43,6 +44,7 @@ export interface QuoteFunnelInput {
   moveDate: string; // YYYY-MM-DD
   totalVolumeM3?: number;
   packageTier?: PackageTierId;
+  extraVans?: number;
 }
 
 export interface RegionalPricingResolution {
@@ -116,6 +118,10 @@ export interface QuoteCalculationResult {
   packingFee: number;
   dismantleFee: number;
   extrasTotal: number;
+  extraVans: number;
+  extraVanFee: number;
+  maxBulkyInstant: number;
+  maxBoxesInstant: number;
   subtotal: number;
   peakMultiplier: number;
   peakReason: string;
@@ -243,7 +249,8 @@ function getTierConfig(propertySize: PropertySizeId): PricingTierConfig {
 
 export function calculateDistanceFee(
   distanceMiles: number,
-  propertySize: PropertySizeId = "2bed"
+  propertySize: PropertySizeId = "2bed",
+  extraVans = 0
 ): number {
   const miles = Math.max(0, Number.isFinite(distanceMiles) ? distanceMiles : 0);
   if (miles <= DISTANCE_PRICING.includedMiles) {
@@ -251,8 +258,43 @@ export function calculateDistanceFee(
   }
 
   const tier = getTierConfig(propertySize);
+  const clampedExtraVans = Math.max(
+    0,
+    Math.min(EXTRA_VAN_PRICING.maxExtraVans, Math.round(extraVans || 0))
+  );
+  const ratePerMile =
+    tier.distanceRatePerMile +
+    clampedExtraVans * EXTRA_VAN_PRICING.distanceRatePerMilePerExtraVan;
   const extraMiles = miles - DISTANCE_PRICING.includedMiles;
-  return roundHalfUp(extraMiles * tier.distanceRatePerMile, 2);
+  return roundHalfUp(extraMiles * ratePerMile, 2);
+}
+
+export function resolveVehicleAllocation(
+  tier: PricingTierConfig,
+  extraVans: number
+): { vehicleLabel: string; vanSizeSlug: string; helpersSlug: string } {
+  if (extraVans <= 0) {
+    return {
+      vehicleLabel: tier.vehicleLabel,
+      vanSizeSlug: tier.vanSizeSlug,
+      helpersSlug: tier.helpersSlug,
+    };
+  }
+
+  const baseVans = tier.id === "3bed" ? 2 : 1;
+  const totalVans = baseVans + extraVans;
+  const crewText =
+    tier.id === "studio-1bed"
+      ? `${2 + extraVans} Crew`
+      : tier.id === "2bed"
+      ? `${2 + extraVans}–${3 + extraVans} Crew`
+      : `${3 + extraVans} Crew`;
+
+  return {
+    vehicleLabel: `${crewText} + ${totalVans} Luton Vans (3.5t)`,
+    vanSizeSlug: `vans-${Math.min(6, totalVans)}`,
+    helpersSlug: extraVans >= 2 ? "driver-3-helpers" : "driver-2-helpers",
+  };
 }
 
 export function getAccessSurcharge(
@@ -435,6 +477,9 @@ export function getCircuitBreakerReasons(
   region: RegionalPricingResolution,
   counts: {
     effectiveTier: PricingTierConfig;
+    effectiveVolumeCapM3: number;
+    maxBulkyInstant: number;
+    maxBoxesInstant: number;
     roomCount: number;
     bulkyItemCount: number;
     totalBoxCount: number;
@@ -455,9 +500,9 @@ export function getCircuitBreakerReasons(
     );
   } else {
     const vol = input.totalVolumeM3 ?? 0;
-    if (vol > counts.effectiveTier.volumeCapM3) {
+    if (vol > counts.effectiveVolumeCapM3) {
       reasons.push(
-        `Listed inventory (${vol} m³) exceeds the ${counts.effectiveTier.volumeCapM3} m³ volume cap for ${counts.effectiveTier.label} — requires a quick 2-min WhatsApp video walkthrough.`
+        `Listed inventory (${vol} m³) exceeds the ${counts.effectiveVolumeCapM3} m³ volume cap for ${counts.effectiveTier.label} — requires a quick 2-min WhatsApp video walkthrough.`
       );
     }
 
@@ -477,15 +522,15 @@ export function getCircuitBreakerReasons(
     );
   }
 
-  if (counts.bulkyItemCount > INVENTORY_PRICING_V21.maxBulkyItemsInstant) {
+  if (counts.bulkyItemCount > counts.maxBulkyInstant) {
     reasons.push(
-      `Over ${INVENTORY_PRICING_V21.maxBulkyItemsInstant} bulky items (${counts.bulkyItemCount} bulky items) requires a quick 2-min WhatsApp video walkthrough.`
+      `Over ${counts.maxBulkyInstant} bulky items (${counts.bulkyItemCount} bulky items) requires a quick 2-min WhatsApp video walkthrough.`
     );
   }
 
-  if (counts.totalBoxCount > INVENTORY_PRICING_V21.maxBoxesInstant) {
+  if (counts.totalBoxCount > counts.maxBoxesInstant) {
     reasons.push(
-      `Over ${INVENTORY_PRICING_V21.maxBoxesInstant} boxes (${counts.totalBoxCount} boxes) requires a quick 2-min WhatsApp video walkthrough.`
+      `Over ${counts.maxBoxesInstant} boxes (${counts.totalBoxCount} boxes) requires a quick 2-min WhatsApp video walkthrough.`
     );
   }
 
@@ -540,16 +585,39 @@ export function calculateFunnelQuote(
       : declaredTier.id;
   const tier = PRICING_TIERS[effectiveTierId];
 
+  const extraVans = prop?.circuitBreaker
+    ? 0
+    : Math.max(
+        0,
+        Math.min(EXTRA_VAN_PRICING.maxExtraVans, Math.round(input.extraVans || 0))
+      );
+  const effectiveVolumeCapM3 =
+    tier.volumeCapM3 + extraVans * EXTRA_VAN_PRICING.capacityM3PerExtraVan;
+  const maxBulkyInstant =
+    INVENTORY_PRICING_V21.maxBulkyItemsInstant +
+    extraVans * EXTRA_VAN_PRICING.extraBulkyCapPerVan;
+  const maxBoxesInstant =
+    INVENTORY_PRICING_V21.maxBoxesInstant +
+    extraVans * EXTRA_VAN_PRICING.extraBoxCapPerVan;
+
   const fallbackVol = DEFAULT_VOLUME_BY_PROPERTY_SIZE[effectiveTierId] ?? 16;
   const effectiveVolumeM3 =
     input.totalVolumeM3 && input.totalVolumeM3 > 0
       ? roundHalfUp(input.totalVolumeM3, 2)
       : fallbackVol;
 
-  const vanFillPercent = Math.min(
-    100,
-    Math.round((effectiveVolumeM3 / tier.volumeCapM3) * 100)
+  const isAnyCapExceeded =
+    effectiveVolumeM3 > effectiveVolumeCapM3 ||
+    bulkyItemCount > maxBulkyInstant ||
+    totalBoxCount > maxBoxesInstant;
+  const rawMaxFillPct = Math.max(
+    Math.round((effectiveVolumeM3 / effectiveVolumeCapM3) * 100),
+    Math.round((bulkyItemCount / maxBulkyInstant) * 100),
+    Math.round((totalBoxCount / maxBoxesInstant) * 100)
   );
+  const vanFillPercent = isAnyCapExceeded
+    ? 100
+    : Math.min(99, Math.max(0, rawMaxFillPct));
 
   const circuitBreakerReasons = getCircuitBreakerReasons(
     input,
@@ -557,6 +625,9 @@ export function calculateFunnelQuote(
     region,
     {
       effectiveTier: tier,
+      effectiveVolumeCapM3,
+      maxBulkyInstant,
+      maxBoxesInstant,
       roomCount,
       bulkyItemCount,
       totalBoxCount,
@@ -609,9 +680,13 @@ export function calculateFunnelQuote(
   const depositPercent = Math.round(commissionRate * 100);
   const balancePercent = 100 - depositPercent;
 
+  const extraVanFee = prop?.circuitBreaker
+    ? 0
+    : roundHalfUp(extraVans * EXTRA_VAN_PRICING.feePerExtraVanGbp, 2);
+
   const distanceFee = prop?.circuitBreaker
     ? 0
-    : calculateDistanceFee(input.distanceMiles, effectiveTierId);
+    : calculateDistanceFee(input.distanceMiles, effectiveTierId, extraVans);
 
   const pickupAccessFee = getAccessSurcharge(
     input.pickupAccess,
@@ -645,7 +720,7 @@ export function calculateFunnelQuote(
   const extrasTotal = roundHalfUp(packingFee + dismantleFee, 2);
 
   const subtotal = roundHalfUp(
-    step1Total + distanceFee + accessSurchargesTotal + extrasTotal,
+    step1Total + extraVanFee + distanceFee + accessSurchargesTotal + extrasTotal,
     2
   );
 
@@ -670,6 +745,8 @@ export function calculateFunnelQuote(
   const isInstantStripeEligible = !isCircuitBreaker;
   const pplFeePerBuyerGbp = 0;
 
+  const vehicleAllocation = resolveVehicleAllocation(tier, extraVans);
+
   return {
     pricingMode,
     effectiveTierId,
@@ -683,12 +760,16 @@ export function calculateFunnelQuote(
     regionalMultiplier,
     regionalAdjustment,
     effectiveVolumeM3,
-    volumeCapM3: tier.volumeCapM3,
-    vehicleLabel: tier.vehicleLabel,
-    vanCapacityM3: tier.volumeCapM3,
+    volumeCapM3: effectiveVolumeCapM3,
+    vehicleLabel: vehicleAllocation.vehicleLabel,
+    vanCapacityM3: effectiveVolumeCapM3,
     vanFillPercent,
-    vanSizeSlug: tier.vanSizeSlug,
-    helpersSlug: tier.helpersSlug,
+    vanSizeSlug: vehicleAllocation.vanSizeSlug,
+    helpersSlug: vehicleAllocation.helpersSlug,
+    extraVans,
+    extraVanFee,
+    maxBulkyInstant,
+    maxBoxesInstant,
     commissionRate,
     depositPercent,
     balancePercent,

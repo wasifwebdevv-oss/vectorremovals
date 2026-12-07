@@ -21,19 +21,18 @@ export default async function QuotePage({
 
   return (
     <>
-      <section className="bg-brand-purple py-12 sm:py-16 text-white">
+      <section className="bg-brand-purple py-8 sm:py-10 text-white">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <Badge variant="orange">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Room-Based Inventory • Instant Fixed Quote</span>
+            <span>Fixed Price • £50,000 Transit Cover Included</span>
           </Badge>
-          <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">
+          <h1 className="mt-2.5 font-heading text-2xl font-extrabold tracking-tight sm:text-4xl">
             Get Your Instant UK Moving Quote
           </h1>
-          <p className="mt-3 max-w-2xl text-sm sm:text-base text-slate-200">
-            Enter your addresses, build your room-by-room inventory in seconds,
-            and lock in your fixed Luton price with a 15%–20% refundable card
-            hold — £50,000 transit cover included.
+          <p className="mt-2 max-w-2xl text-sm text-slate-200">
+            Tell us your route and items in under 60 seconds for a fixed price
+            with a refundable 15%–20% card hold.
           </p>
         </div>
       </section>

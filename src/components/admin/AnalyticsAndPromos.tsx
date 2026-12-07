@@ -12,7 +12,12 @@ import {
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/FormControls";
-import type { AnalyticsPayload, PromoCodeRecord } from "@/components/admin/types";
+import {
+  STAGE_LABELS,
+  type AnalyticsPayload,
+  type PipelineStatus,
+  type PromoCodeRecord,
+} from "@/components/admin/types";
 
 export function AnalyticsAndPromos() {
   const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
@@ -159,6 +164,46 @@ export function AnalyticsAndPromos() {
               </p>
             </Card>
           </div>
+
+          {/* Pipeline Stages Breakdown (including Price Checked Missed Leads) */}
+          <Card className="p-4 sm:p-5 space-y-3">
+            <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-brand-purple">
+              Pipeline Stages Overview
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+              {analytics.pipeline.map((row) => {
+                const isPriceChecked = row.stage === "PRICE_CHECKED";
+                const label =
+                  STAGE_LABELS[row.stage as PipelineStatus] || row.stage;
+                return (
+                  <div
+                    key={row.stage}
+                    className={`rounded-xl border p-3 ${
+                      isPriceChecked && row.count > 0
+                        ? "border-amber-300 bg-amber-50/80"
+                        : "border-slate-200 bg-slate-50/70"
+                    }`}
+                  >
+                    <p
+                      className={`text-[11px] font-bold leading-tight ${
+                        isPriceChecked && row.count > 0
+                          ? "text-amber-900"
+                          : "text-slate-600"
+                      }`}
+                    >
+                      {label}
+                    </p>
+                    <p className="mt-1 font-heading text-xl font-extrabold text-brand-purple">
+                      {row.count}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      £{row.totalValueGbp.toLocaleString("en-GB")}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Campaign / Source ROI Table */}

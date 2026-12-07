@@ -3,10 +3,11 @@ import {
   type CustomInventoryEntry,
   type InventoryEntry,
 } from "@/config/inventoryCatalog";
-import { PRICING_TIERS } from "@/config/quotePricing";
+import { EXTRA_VAN_PRICING, PRICING_TIERS } from "@/config/quotePricing";
 
 export const PIPELINE_STATUSES = [
   "NEW",
+  "PRICE_CHECKED",
   "CONTACTED",
   "QUOTED",
   "BOOKED",
@@ -228,6 +229,7 @@ export const DEFAULT_MOVE_CHECKLIST_LABELS: string[] = [
 
 export const STAGE_LABELS: Record<PipelineStatus, string> = {
   NEW: "New Enquiry",
+  PRICE_CHECKED: "Price Checked (Missed)",
   CONTACTED: "Spoken / Replied",
   QUOTED: "Quote Sent",
   BOOKED: "Booked & Confirmed",
@@ -402,15 +404,15 @@ export function parseLeadInventoryGroups(
 
 export const DISPATCH_VAN_OPTIONS = [
   { id: "auto", label: "Auto (From Move Size)", vehicleLabel: null, capacityM3: null },
-  { id: "vans-1", label: "1 Luton Van (up to 18 m³)", vehicleLabel: "1 Luton Van (3.5t)", capacityM3: 18 },
-  { id: "vans-1-maxi", label: "1 Luton / Maxi Van (up to 25 m³)", vehicleLabel: "1 Luton / Maxi Van", capacityM3: 25 },
-  { id: "vans-2", label: "2 Luton Vans (up to 36 m³)", vehicleLabel: "2 Luton Vans (3.5t)", capacityM3: 36 },
-  { id: "vans-3", label: "3 Luton Vans (up to 54 m³)", vehicleLabel: "3 Luton Vans (3.5t)", capacityM3: 54 },
-  { id: "vans-4", label: "4 Luton Vans (up to 72 m³)", vehicleLabel: "4 Luton Vans (3.5t)", capacityM3: 72 },
-  { id: "vans-5", label: "5 Luton Vans (up to 90 m³)", vehicleLabel: "5 Luton Vans (3.5t)", capacityM3: 90 },
-  { id: "vans-6", label: "6 Luton Vans (up to 108 m³)", vehicleLabel: "6 Luton Vans (3.5t)", capacityM3: 108 },
-  { id: "lorry-7.5t", label: "1× 7.5t Lorry (up to 35 m³)", vehicleLabel: "1× 7.5t Removal Lorry", capacityM3: 35 },
-  { id: "lorry-7.5t-x2", label: "2× 7.5t Lorries (up to 70 m³)", vehicleLabel: "2× 7.5t Removal Lorries", capacityM3: 70 },
+  { id: "vans-1", label: "1 Luton Van (15 m³ usable)", vehicleLabel: "1 Luton Van (3.5t)", capacityM3: 15 },
+  { id: "vans-1-maxi", label: "1 Maxi Luton Van (18 m³ usable)", vehicleLabel: "1 Luton / Maxi Van", capacityM3: 18 },
+  { id: "vans-2", label: "2 Luton Vans (30 m³ usable)", vehicleLabel: "2 Luton Vans (3.5t)", capacityM3: 30 },
+  { id: "vans-3", label: "3 Luton Vans (45 m³ usable)", vehicleLabel: "3 Luton Vans (3.5t)", capacityM3: 45 },
+  { id: "vans-4", label: "4 Luton Vans (60 m³ usable)", vehicleLabel: "4 Luton Vans (3.5t)", capacityM3: 60 },
+  { id: "vans-5", label: "5 Luton Vans (75 m³ usable)", vehicleLabel: "5 Luton Vans (3.5t)", capacityM3: 75 },
+  { id: "vans-6", label: "6 Luton Vans (90 m³ usable)", vehicleLabel: "6 Luton Vans (3.5t)", capacityM3: 90 },
+  { id: "lorry-7.5t", label: "1× 7.5t Lorry (30 m³ usable)", vehicleLabel: "1× 7.5t Removal Lorry", capacityM3: 30 },
+  { id: "lorry-7.5t-x2", label: "2× 7.5t Lorries (60 m³ usable)", vehicleLabel: "2× 7.5t Removal Lorries", capacityM3: 60 },
 ] as const;
 
 export type DispatchVanOptionId = (typeof DISPATCH_VAN_OPTIONS)[number]["id"];
@@ -445,20 +447,53 @@ export function getNextManualVanOption(
   switch (vanOptionId) {
     case "vans-1":
     case "vans-1-maxi":
-      return { id: "vans-2", label: "Add Another Van → 2 Luton Vans (36 m³)" };
+      return { id: "vans-2", label: "Add Another Van → 2 Luton Vans (30 m³)" };
     case "vans-2":
-      return { id: "vans-3", label: "Add Another Van → 3 Luton Vans (54 m³)" };
+      return { id: "vans-3", label: "Add Another Van → 3 Luton Vans (45 m³)" };
     case "vans-3":
-      return { id: "vans-4", label: "Add Another Van → 4 Luton Vans (72 m³)" };
+      return { id: "vans-4", label: "Add Another Van → 4 Luton Vans (60 m³)" };
     case "vans-4":
-      return { id: "vans-5", label: "Add Another Van → 5 Luton Vans (90 m³)" };
+      return { id: "vans-5", label: "Add Another Van → 5 Luton Vans (75 m³)" };
     case "vans-5":
-      return { id: "vans-6", label: "Add Another Van → 6 Luton Vans (108 m³)" };
+      return { id: "vans-6", label: "Add Another Van → 6 Luton Vans (90 m³)" };
     case "lorry-7.5t":
-      return { id: "lorry-7.5t-x2", label: "Add Another Lorry → 2× 7.5t Lorries (70 m³)" };
+      return { id: "lorry-7.5t-x2", label: "Add Another Lorry → 2× 7.5t Lorries (60 m³)" };
     default:
       return null;
   }
+}
+
+export function deriveExtraVansFromDispatchOption(
+  vanOption: DispatchVanOptionId | string | null | undefined,
+  moveType: string | null | undefined
+): number {
+  if (
+    !vanOption ||
+    vanOption === "auto" ||
+    moveType === "4bed-plus" ||
+    moveType === "commercial"
+  ) {
+    return 0;
+  }
+
+  const vanCountMap: Record<string, number> = {
+    "vans-1": 1,
+    "vans-1-maxi": 1,
+    "vans-2": 2,
+    "lorry-7.5t": 2,
+    "vans-3": 3,
+    "vans-4": 4,
+    "lorry-7.5t-x2": 4,
+    "vans-5": 5,
+    "vans-6": 6,
+  };
+
+  const selectedVans = vanCountMap[vanOption] ?? 1;
+  const baseVans = moveType === "3bed" ? 2 : 1;
+  return Math.max(
+    0,
+    Math.min(EXTRA_VAN_PRICING.maxExtraVans, selectedVans - baseVans)
+  );
 }
 
 export function getVanCapacityStatus(
@@ -475,7 +510,16 @@ export function getVanCapacityStatus(
   );
 
   if (manualOpt && manualOpt.capacityM3 !== null && manualOpt.vehicleLabel) {
-    capacityM3 = manualOpt.capacityM3;
+    const extraVans = deriveExtraVansFromDispatchOption(manualOpt.id, moveType);
+    const tierCapWithExtras =
+      moveType === "studio-1bed" || moveType === "2bed" || moveType === "3bed"
+        ? PRICING_TIERS[moveType].volumeCapM3 +
+          extraVans * EXTRA_VAN_PRICING.capacityM3PerExtraVan
+        : manualOpt.capacityM3;
+    capacityM3 =
+      extraVans > 0
+        ? Math.max(manualOpt.capacityM3, tierCapWithExtras)
+        : manualOpt.capacityM3;
     vanSummary = manualOpt.vehicleLabel;
     isManualVanOverride = true;
   } else if (moveType === "studio-1bed") {
@@ -504,14 +548,14 @@ export function getVanCapacityStatus(
   const isOverloaded = capacityM3 !== null && vol > capacityM3;
   const isNearFull =
     capacityM3 !== null && !isOverloaded && (fillPercent ?? 0) >= 85;
-  const recommendedLutonVans = Math.max(1, Math.ceil(vol / 17));
+  const recommendedLutonVans = Math.max(1, Math.ceil(vol / 15));
 
   let suggestedUpgrade: VanCapacityStatus["suggestedUpgrade"] = null;
   if (isOverloaded && !isManualVanOverride) {
     if (vol <= PRICING_TIERS["2bed"].volumeCapM3 && moveType === "studio-1bed") {
       suggestedUpgrade = {
         moveType: "2bed",
-        label: "Upgrade to 2-Bed / Luton + Maxi Van (up to 25 m³)",
+        label: "Upgrade to 2-Bed / Maxi Luton Van (up to 18 m³)",
       };
     } else if (
       vol <= PRICING_TIERS["3bed"].volumeCapM3 &&
@@ -519,7 +563,7 @@ export function getVanCapacityStatus(
     ) {
       suggestedUpgrade = {
         moveType: "3bed",
-        label: "Upgrade to 3-Bed / 2 Lutons or 7.5t Lorry (up to 35 m³)",
+        label: "Upgrade to 3-Bed / 2 Lutons or 7.5t Lorry (up to 30 m³)",
       };
     } else {
       suggestedUpgrade = {
@@ -567,19 +611,19 @@ export function getNextVanUpgradeOption(moveType: string | null | undefined): {
   if (moveType === "studio-1bed") {
     return {
       moveType: "2bed",
-      label: "Upgrade Van to 2-Bed / Luton + Maxi (25 m³)",
+      label: "Upgrade Van to 2-Bed / Maxi Luton (18 m³)",
     };
   }
   if (moveType === "2bed") {
     return {
       moveType: "3bed",
-      label: "Upgrade Van to 3-Bed / 2 Lutons or 7.5t (35 m³)",
+      label: "Upgrade Van to 3-Bed / 2 Lutons or 7.5t (30 m³)",
     };
   }
   if (moveType === "3bed") {
     return {
       moveType: "4bed-plus",
-      label: "Switch to Multi-Van / Custom Fleet (35+ m³)",
+      label: "Switch to Multi-Van / Custom Fleet (30+ m³)",
     };
   }
   return null;

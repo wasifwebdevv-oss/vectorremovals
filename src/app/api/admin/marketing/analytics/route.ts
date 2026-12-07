@@ -30,7 +30,15 @@ export async function GET() {
   const leadValue = (q: (typeof leads)[number]) =>
     q.totalQuoteGbp ?? q.estimatedMaxGbp ?? q.estimatedMinGbp ?? 0;
 
-  const stageNames = ["NEW", "CONTACTED", "QUOTED", "BOOKED", "COMPLETED", "LOST"] as const;
+  const stageNames = [
+    "NEW",
+    "PRICE_CHECKED",
+    "CONTACTED",
+    "QUOTED",
+    "BOOKED",
+    "COMPLETED",
+    "LOST",
+  ] as const;
   const pipeline = stageNames.map((stage) => {
     const rows = leads.filter((l) => l.status === stage);
     const totalValueGbp = rows.reduce((acc, r) => acc + leadValue(r), 0);

@@ -23,6 +23,8 @@ export const attributionSchema = z.object({
 
 export const quoteSubmissionSchema = z.object({
   isCustomQuote: z.boolean().optional().default(false),
+  isPriceUnlockLead: z.boolean().optional().default(false),
+  existingLeadId: z.string().trim().max(80).optional(),
   fullName: z.string().trim().min(2, "Please enter your full name").max(120),
   phone: z
     .string()
@@ -121,6 +123,7 @@ export const quoteSubmissionSchema = z.object({
   inventoryJson: z.string().max(15000).optional(),
   pricingMode: z.enum(["fixed", "manual"]).optional().default("fixed"),
   roomCount: z.number().int().min(0).max(30).optional(),
+  extraVans: z.number().int().min(0).max(3).optional().default(0),
   bulkyItemCount: z.number().int().min(0).max(200).optional(),
   largeBoxCount: z.number().int().min(0).max(500).optional(),
   mediumBoxCount: z.number().int().min(0).max(500).optional(),
@@ -162,7 +165,7 @@ export const contactSubmissionSchema = z.object({
 
 export const leadUpdateSchema = z.object({
   status: z
-    .enum(["NEW", "CONTACTED", "QUOTED", "BOOKED", "COMPLETED", "LOST"])
+    .enum(["NEW", "PRICE_CHECKED", "CONTACTED", "QUOTED", "BOOKED", "COMPLETED", "LOST"])
     .optional(),
   internalNotes: z.string().max(4000).nullable().optional(),
   fullName: z.string().trim().min(2).max(120).optional(),

@@ -9,16 +9,16 @@ import {
   Bath,
   BedDouble,
   Box,
-  Check,
   ChevronDown,
   ChevronRight,
-  Copy,
   MapPin,
   Minus,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
+  Trash2,
   Trees,
   Truck,
   Utensils,
@@ -28,8 +28,6 @@ import {
   INVENTORY_CATALOG_BY_ID,
   INVENTORY_CATALOG_ITEMS,
   ROOM_CATEGORIES,
-  classifyCustomItemPricing,
-  formatInventoryTextSummary,
   type CustomInventoryEntry,
   type InventoryCatalogItem,
   type InventoryEntry,
@@ -37,10 +35,6 @@ import {
   type InventorySummaryMetrics,
   type RoomId,
 } from "@/config/inventoryCatalog";
-import {
-  INVENTORY_PRICING_V21,
-  type PricingMode,
-} from "@/config/quotePricing";
 import {
   CustomItemDialog,
   ItemDimensionsDialog,
@@ -60,12 +54,9 @@ const ROOM_ICONS: Record<RoomId, React.ComponentType<{ className?: string }>> = 
 
 export interface InventoryPickerStepProps {
   presetLabel: string;
-  usePresetList: boolean;
-  onTogglePresetList: (next: boolean) => void;
-  pricingMode: PricingMode;
-  onChangePricingMode: (next: PricingMode) => void;
-  roomCount: number;
-  onChangeRoomCount: (next: number) => void;
+  includedBulkyItems: number;
+  onResetPreset: () => void;
+  onClearInventory: () => void;
   inventoryPricingCounts: InventoryPricingCounts;
   inventory: Record<string, InventoryEntry>;
   customItems: CustomInventoryEntry[];
@@ -87,6 +78,12 @@ export interface InventoryPickerStepProps {
   vanCapacityM3: number;
   vanFillPercent: number;
   isVolumeOverLimit: boolean;
+  isCapacityOverLimit: boolean;
+  extraVans: number;
+  maxExtraVans: number;
+  extraVanFeeGbp: number;
+  onAddExtraVan: () => void;
+  onRemoveExtraVan: () => void;
   isCircuitBreaker: boolean;
   testMode: boolean;
   onBack: () => void;
@@ -95,12 +92,9 @@ export interface InventoryPickerStepProps {
 
 export function InventoryPickerStep({
   presetLabel,
-  usePresetList,
-  onTogglePresetList,
-  pricingMode,
-  onChangePricingMode,
-  roomCount,
-  onChangeRoomCount,
+  includedBulkyItems,
+  onResetPreset,
+  onClearInventory,
   inventoryPricingCounts,
   inventory,
   customItems,
@@ -119,6 +113,12 @@ export function InventoryPickerStep({
   vanCapacityM3,
   vanFillPercent,
   isVolumeOverLimit,
+  isCapacityOverLimit,
+  extraVans,
+  maxExtraVans,
+  extraVanFeeGbp,
+  onAddExtraVan,
+  onRemoveExtraVan,
   isCircuitBreaker,
   testMode,
   onBack,
@@ -126,7 +126,6 @@ export function InventoryPickerStep({
 }: InventoryPickerStepProps) {
   const [activeRoom, setActiveRoom] = useState<RoomId>("bedrooms");
   const [searchQuery, setSearchQuery] = useState("");
-  const [copiedNotice, setCopiedNotice] = useState(false);
 
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [customDialogOpen, setCustomDialogOpen] = useState(false);
@@ -172,17 +171,6 @@ export function InventoryPickerStep({
     );
   }, [trimmedQuery]);
 
-  async function handleCopyInventory() {
-    const summaryText = formatInventoryTextSummary(metrics);
-    try {
-      await navigator.clipboard.writeText(summaryText);
-      setCopiedNotice(true);
-      setTimeout(() => setCopiedNotice(false), 2000);
-    } catch {
-      // Clipboard blocked in restricted context — ignore quietly
-    }
-  }
-
   function renderItemRow(item: InventoryCatalogItem) {
     const entry = inventory[item.id];
     const qty = entry?.qty ?? 0;
@@ -202,17 +190,6 @@ export function InventoryPickerStep({
               }`}
             >
               {item.name}
-            </span>
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-              {item.pricingClass === "bulky"
-                ? pricingMode === "fixed"
-                  ? `Bulky (+£${INVENTORY_PRICING_V21.bulkyItemGbp} if extra)`
-                  : `Bulky (£${INVENTORY_PRICING_V21.bulkyItemGbp})`
-                : item.pricingClass === "large-box"
-                ? `£${INVENTORY_PRICING_V21.largeBoxGbp.toFixed(2)}`
-                : item.pricingClass === "medium-box"
-                ? `£${INVENTORY_PRICING_V21.mediumBoxGbp.toFixed(2)}`
-                : `£${INVENTORY_PRICING_V21.smallBoxOrItemGbp.toFixed(2)}`}
             </span>
             {item.isSpecialtyHeavy && (
               <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">
@@ -300,10 +277,6 @@ export function InventoryPickerStep({
       }
     : null;
 
-  const estimatedDriveMinutes = hasValidDistance
-    ? Math.max(15, Math.round((distanceMiles / 28) * 60 + 12))
-    : null;
-
   const displayFillPercent = metrics.totalItems > 0 ? vanFillPercent : 0;
 
   return (
@@ -316,131 +289,47 @@ export function InventoryPickerStep({
           className="flex items-center gap-2 text-left text-xs font-bold text-brand-purple"
         >
           <span>
-            Your move summary • {metrics.totalItems} item
-            {metrics.totalItems === 1 ? "" : "s"} ({metrics.totalVolumeM3} m³)
+            Your move • {metrics.totalItems} item
+            {metrics.totalItems === 1 ? "" : "s"}
           </span>
           <ChevronRight className="h-4 w-4 text-brand-orange shrink-0" />
         </button>
-        <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 shrink-0">
+        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0">
           £50k Cover Free
         </span>
       </div>
 
-      {/* Heading + Pre-filled Property Inventory Toggle */}
+      {/* Clean Header + Quick Reset / Clear Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
         <div>
           <h3 className="font-heading text-xl font-bold text-brand-purple">
             What are you moving?
           </h3>
           <p className="mt-1 text-xs sm:text-sm text-slate-600">
-            Select items by room or toggle our typical{" "}
-            <strong>{presetLabel}</strong> starter list and adjust to match.
+            We&apos;ve pre-filled a typical <strong>{presetLabel}</strong> list (includes up to{" "}
+            <strong>{includedBulkyItems} large items</strong>). Adjust quantities below or add extra items.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start md:self-center rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-center shrink-0">
           <button
             type="button"
-            role="switch"
-            aria-checked={usePresetList}
-            aria-label={`Prefer to use our ${presetLabel} inventory list`}
-            onClick={() => onTogglePresetList(!usePresetList)}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-              usePresetList ? "bg-brand-orange" : "bg-slate-300"
-            }`}
+            onClick={onResetPreset}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-brand-purple hover:border-brand-purple/40 hover:bg-slate-50 transition-colors"
           >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                usePresetList ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
+            <RotateCcw className="h-3.5 w-3.5 text-brand-orange" />
+            <span>Reset typical list</span>
           </button>
-          <span className="text-xs sm:text-sm font-semibold text-slate-800">
-            Prefer to use our{" "}
-            <strong className="text-brand-purple">{presetLabel}</strong>{" "}
-            inventory list?
-          </span>
-        </div>
-      </div>
-
-      {/* Pricing Mode Toggle + Operational Room Count Input (£0/room) */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="md:col-span-7 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-purple">
-              Quote Mode (Identical Parity On Standard Loads)
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+          {metrics.totalItems > 0 && (
             <button
               type="button"
-              onClick={() => onChangePricingMode("fixed")}
-              className={`rounded-lg border px-3 py-2 text-left transition ${
-                pricingMode === "fixed"
-                  ? "border-brand-purple bg-brand-purple text-white shadow-xs"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-purple/40"
-              }`}
+              onClick={onClearInventory}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:border-red-200 hover:text-red-700 hover:bg-red-50/40 transition-colors"
             >
-              <p className="text-xs font-bold">Fixed-Tier Package</p>
-              <p
-                className={`text-[11px] ${
-                  pricingMode === "fixed" ? "text-slate-200" : "text-slate-500"
-                }`}
-              >
-                £275 / £375 / £500 (5 / 7 / 9 bulky included)
-              </p>
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Clear all</span>
             </button>
-            <button
-              type="button"
-              onClick={() => onChangePricingMode("manual")}
-              className={`rounded-lg border px-3 py-2 text-left transition ${
-                pricingMode === "manual"
-                  ? "border-brand-orange bg-brand-orange text-white shadow-xs"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-orange/40"
-              }`}
-            >
-              <p className="text-xs font-bold">Manual Inventory Builder</p>
-              <p
-                className={`text-[11px] ${
-                  pricingMode === "manual" ? "text-orange-50" : "text-slate-500"
-                }`}
-              >
-                Callout + £35/bulky (£250 min floor)
-              </p>
-            </button>
-          </div>
-        </div>
-
-        <div className="md:col-span-5 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-purple">
-              Rooms Moving
-            </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              For van &amp; crew sizing only — <strong>£0 per room</strong> (&gt;6 rooms triggers survey)
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              aria-label="Decrease room count"
-              onClick={() => onChangeRoomCount(Math.max(1, roomCount - 1))}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <span className="w-8 text-center font-heading text-sm font-extrabold text-brand-purple">
-              {roomCount}
-            </span>
-            <button
-              type="button"
-              aria-label="Increase room count"
-              onClick={() => onChangeRoomCount(Math.min(12, roomCount + 1))}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-brand-purple bg-brand-purple text-white hover:bg-brand-purple-light"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          )}
         </div>
       </div>
 
@@ -582,15 +471,6 @@ export function InventoryPickerStep({
                         <span className="text-sm font-semibold text-brand-purple">
                           {custom.name}
                         </span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                          {(() => {
-                            const cls = classifyCustomItemPricing(custom);
-                            if (cls === "bulky") return `£${INVENTORY_PRICING_V21.bulkyItemGbp}`;
-                            if (cls === "large-box") return `£${INVENTORY_PRICING_V21.largeBoxGbp.toFixed(2)}`;
-                            if (cls === "medium-box") return `£${INVENTORY_PRICING_V21.mediumBoxGbp.toFixed(2)}`;
-                            return `£${INVENTORY_PRICING_V21.smallBoxOrItemGbp.toFixed(2)}`;
-                          })()}
-                        </span>
                         {custom.isSpecialtyHeavy && (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
                             Heavy / Specialist
@@ -720,114 +600,53 @@ export function InventoryPickerStep({
           </search>
         </div>
 
-        {/* RIGHT COLUMN (4 cols): Desktop Sidebar (Cover + Route Card + Inventory Breakdown) */}
-        <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-20">
-          {/* Complimentary Cover Trust Box */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-200/70 text-amber-900">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                Complimentary Cover Included
-              </p>
-              <p className="mt-0.5 text-xs text-amber-950/90 leading-relaxed">
-                Free <strong>£50,000</strong> Goods in Transit protection against fire, theft, and road transit risks.
-              </p>
-            </div>
-          </div>
-
-          {/* Route Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-                <MapPin className="h-3.5 w-3.5 text-brand-orange" />
-                Route Details
-              </span>
-              <button
-                type="button"
-                onClick={onBack}
-                className="text-xs font-semibold text-brand-orange hover:underline"
-              >
-                Edit route
-              </button>
-            </div>
-            <p className="font-heading text-sm font-bold text-brand-purple">
-              {fromPostcode || "Pickup"} → {toPostcode || "Drop-off"}
-            </p>
-            <p className="text-xs text-slate-600">
-              {pickupTypeLabel} to {dropoffTypeLabel}
-            </p>
-            {hasValidDistance && (
-              <p className="text-xs font-medium text-slate-700 bg-slate-50 rounded-lg px-2.5 py-1.5">
-                {distanceMiles} road miles
-                {estimatedDriveMinutes ? ` • approx. ${estimatedDriveMinutes} mins drive` : ""}
-              </p>
-            )}
-          </div>
-
-          {/* Inventory Summary Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div>
-                <p className="font-heading text-sm font-bold text-brand-purple">
-                  Inventory ({metrics.totalItems} item
-                  {metrics.totalItems === 1 ? "" : "s"})
-                </p>
-                <p className="text-xs text-slate-500">
-                  Approx. volume: <strong>{metrics.totalVolumeM3} m³</strong>
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Bulky: <strong>{inventoryPricingCounts.bulkyItemCount}/14</strong> • Boxes:{" "}
-                  <strong>{inventoryPricingCounts.totalBoxCount}/70</strong> • Rooms:{" "}
-                  <strong>{roomCount}/6</strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={metrics.totalItems === 0}
-                onClick={() => void handleCopyInventory()}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-              >
-                {copiedNotice ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Copy list</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {metrics.hasSpecialtyHeavyItem && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950 flex items-start gap-2">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
-                <span>
-                  Specialist heavy item detected — we&apos;ll route you to a tailored custom quote next.
+        {/* RIGHT COLUMN (4 cols): Consolidated Clean Move Summary */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-20">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4 shadow-xs">
+            {/* Route Header */}
+            <div className="border-b border-slate-100 pb-3.5 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <MapPin className="h-3.5 w-3.5 text-brand-orange" />
+                  Your Move Summary
                 </span>
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="text-xs font-semibold text-brand-orange hover:underline"
+                >
+                  Edit route
+                </button>
               </div>
-            )}
+              <p className="font-heading text-sm font-bold text-brand-purple">
+                {fromPostcode || "Pickup"} → {toPostcode || "Drop-off"}
+                {hasValidDistance ? (
+                  <span className="ml-1.5 font-normal text-slate-500">
+                    ({distanceMiles} mi)
+                  </span>
+                ) : null}
+              </p>
+              <p className="text-xs text-slate-600">
+                {pickupTypeLabel} to {dropoffTypeLabel}
+              </p>
+            </div>
 
-            {/* Live Van Load Meter */}
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 font-bold text-brand-purple">
+            {/* Subtle Van Allocation */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-brand-purple">
                   <Truck className="h-3.5 w-3.5 text-brand-orange shrink-0" />
                   <span>{vehicleLabel}</span>
                 </span>
-                <span className="font-semibold text-slate-600">
-                  {metrics.totalVolumeM3} / {vanCapacityM3} m³ ({displayFillPercent}%)
+                <span className="text-[11px] font-medium text-slate-500">
+                  {metrics.totalItems} item{metrics.totalItems === 1 ? "" : "s"} ({displayFillPercent}% full)
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    isVolumeOverLimit
-                      ? "bg-red-500"
+                    isCapacityOverLimit
+                      ? "bg-amber-500"
                       : vanFillPercent > 80
                       ? "bg-brand-orange"
                       : "bg-emerald-500"
@@ -837,23 +656,66 @@ export function InventoryPickerStep({
                   }}
                 />
               </div>
-              {isVolumeOverLimit ? (
-                <p className="text-[11px] font-medium text-red-700">
-                  Over 26 m³ single-booking limit — multi-van custom quote required.
-                </p>
-              ) : (
-                <p className="text-[11px] text-slate-500">
-                  Vehicle &amp; crew automatically size to your listed m³ load.
-                </p>
+
+              {extraVans > 0 && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-xs">
+                  <span className="font-semibold text-emerald-900">
+                    +{extraVans} Extra Van &amp; Mover (+£{extraVans * extraVanFeeGbp})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onRemoveExtraVan}
+                    className="text-[11px] font-semibold text-slate-600 hover:text-red-700 underline shrink-0"
+                  >
+                    Remove
+                  </button>
+                </div>
               )}
             </div>
 
+            {/* Calm Safeguard Alert (ONLY when an instant-booking limit is triggered) */}
+            {(metrics.hasSpecialtyHeavyItem || isCapacityOverLimit) && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    {metrics.hasSpecialtyHeavyItem
+                      ? "Includes a heavy or specialist item — we'll arrange a tailored quote next."
+                      : extraVans < maxExtraVans
+                      ? "Your current van is full — add an extra van & mover to keep instant checkout."
+                      : "Large move load — we'll arrange a tailored multi-crew quote next."}
+                  </span>
+                </div>
+                {!metrics.hasSpecialtyHeavyItem &&
+                  isCapacityOverLimit &&
+                  extraVans < maxExtraVans && (
+                    <button
+                      type="button"
+                      onClick={onAddExtraVan}
+                      className="w-full rounded-lg bg-brand-orange px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-orange/90 transition-colors"
+                    >
+                      + Add Another Van &amp; Mover (+£{extraVanFeeGbp})
+                    </button>
+                  )}
+              </div>
+            )}
+
+            {/* Selected Items Grouped Cleanly */}
             {metrics.roomGroups.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-500">
-                Add items on the left or flip on the <strong>{presetLabel}</strong> quick list above.
-              </p>
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 py-5 px-3 text-center space-y-2">
+                <p className="text-xs text-slate-500">
+                  No items selected yet. Pick items on the left or load a starter list.
+                </p>
+                <button
+                  type="button"
+                  onClick={onResetPreset}
+                  className="text-xs font-bold text-brand-orange hover:underline"
+                >
+                  Load typical {presetLabel} list
+                </button>
+              </div>
             ) : (
-              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                 {metrics.roomGroups.map((group) => (
                   <details
                     key={group.roomId}
@@ -868,13 +730,8 @@ export function InventoryPickerStep({
                     </summary>
                     <ul className="mt-1.5 space-y-1 border-t border-slate-200/70 pt-1.5 text-slate-700">
                       {group.items.map((it) => (
-                        <li key={it.key} className="flex justify-between gap-2">
-                          <span className="truncate">
-                            {it.qty}x {it.name}
-                          </span>
-                          <span className="text-slate-400 shrink-0">
-                            {it.volumeM3} m³
-                          </span>
+                        <li key={it.key} className="truncate">
+                          {it.qty}× {it.name}
                         </li>
                       ))}
                     </ul>
@@ -882,6 +739,12 @@ export function InventoryPickerStep({
                 ))}
               </div>
             )}
+
+            {/* Single-line Trust Footer */}
+            <div className="border-t border-slate-100 pt-3 flex items-center gap-2 text-xs text-emerald-800 font-medium">
+              <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>Free £50,000 transit cover included</span>
+            </div>
           </div>
         </aside>
       </div>

@@ -70,7 +70,7 @@ export const PRICING_TIERS: Record<InstantTierId, PricingTierConfig> = {
     vehicleLabel: "2 Crew + 1 Luton Van (3.5t)",
     vanSizeSlug: "luton-van",
     helpersSlug: "driver-1-helper",
-    volumeCapM3: 18,
+    volumeCapM3: 15,
     baseRate: 275,
     includedBulkyItems: 5,
     manualCalloutBase: 100,
@@ -91,7 +91,7 @@ export const PRICING_TIERS: Record<InstantTierId, PricingTierConfig> = {
     vehicleLabel: "2–3 Crew + Luton / Maxi Van",
     vanSizeSlug: "luton-van",
     helpersSlug: "driver-2-helpers",
-    volumeCapM3: 25,
+    volumeCapM3: 18,
     baseRate: 375,
     includedBulkyItems: 7,
     manualCalloutBase: 130,
@@ -112,7 +112,7 @@ export const PRICING_TIERS: Record<InstantTierId, PricingTierConfig> = {
     vehicleLabel: "3 Crew + 2 Lutons or 7.5t Lorry",
     vanSizeSlug: "multi-van",
     helpersSlug: "driver-2-helpers",
-    volumeCapM3: 35,
+    volumeCapM3: 30,
     baseRate: 500,
     includedBulkyItems: 9,
     manualCalloutBase: 185,
@@ -139,6 +139,15 @@ export const INVENTORY_PRICING_V21 = {
   maxBulkyItemsInstant: 14,
   maxBoxesInstant: 70,
   londonPplFourBedFeeGbp: 50,
+} as const;
+
+export const EXTRA_VAN_PRICING = {
+  feePerExtraVanGbp: 200,
+  capacityM3PerExtraVan: 15,
+  extraBulkyCapPerVan: 10,
+  extraBoxCapPerVan: 40,
+  distanceRatePerMilePerExtraVan: 0.9,
+  maxExtraVans: 3,
 } as const;
 
 export const PROPERTY_OPTIONS: PropertyOption[] = [
@@ -273,9 +282,9 @@ export const ALLOWED_PICKUP_PREFIXES: string[] = [
 
 // Default volume estimates per property size when user hasn't picked custom inventory items yet
 export const DEFAULT_VOLUME_BY_PROPERTY_SIZE: Record<PropertySizeId, number> = {
-  "studio-1bed": 10,
-  "2bed": 16,
-  "3bed": 26,
-  "4bed-plus": 40,
-  commercial: 30,
+  "studio-1bed": 9,
+  "2bed": 13,
+  "3bed": 22,
+  "4bed-plus": 38,
+  commercial: 28,
 };

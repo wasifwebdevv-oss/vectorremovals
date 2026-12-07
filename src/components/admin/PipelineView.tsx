@@ -30,6 +30,7 @@ export type PipelineHotFilter =
   | "ALL"
   | "UNREAD"
   | "NEW"
+  | "PRICE_CHECKED"
   | "PREAUTH"
   | "UNPAID"
   | "CUSTOM"
@@ -65,6 +66,7 @@ export function PipelineView({
   const counts = useMemo(() => {
     const unread = quotes.filter((q) => Boolean(q.hasUnreadReply)).length;
     const newCount = quotes.filter((q) => q.status === "NEW").length;
+    const priceChecked = quotes.filter((q) => q.status === "PRICE_CHECKED").length;
     const preAuth = quotes.filter(
       (q) => q.paymentStatus === "PRE_AUTHORIZED" || q.paymentStatus === "SIMULATED_PAID"
     ).length;
@@ -89,7 +91,7 @@ export function PipelineView({
         q.status !== "LOST"
     ).length;
     const clearance = quotes.filter((q) => q.needsClearanceCrossSell).length;
-    return { unread, newCount, preAuth, unpaid, custom, overdue, clearance };
+    return { unread, newCount, priceChecked, preAuth, unpaid, custom, overdue, clearance };
   }, [quotes, todayIso]);
 
   const filteredQuotes = useMemo(() => {
@@ -98,6 +100,8 @@ export function PipelineView({
         return quotes.filter((q) => Boolean(q.hasUnreadReply));
       case "NEW":
         return quotes.filter((q) => q.status === "NEW");
+      case "PRICE_CHECKED":
+        return quotes.filter((q) => q.status === "PRICE_CHECKED");
       case "PREAUTH":
         return quotes.filter(
           (q) =>
@@ -150,6 +154,12 @@ export function PipelineView({
       urgent: counts.unread > 0,
     },
     { key: "NEW", label: "New Enquiries", count: counts.newCount, urgent: counts.newCount > 0 },
+    {
+      key: "PRICE_CHECKED",
+      label: "Missed / Price Checked",
+      count: counts.priceChecked,
+      urgent: counts.priceChecked > 0,
+    },
     {
       key: "PREAUTH",
       label: "Cards Held (Confirm Crew)",
@@ -265,7 +275,7 @@ export function PipelineView({
           .
         </Card>
       ) : viewMode === "kanban" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7 gap-3 items-start">
           {PIPELINE_STATUSES.map((stage) => {
             const stageLeads = filteredQuotes.filter((q) => q.status === stage);
             const stageSum = stageLeads.reduce(
@@ -307,6 +317,11 @@ export function PipelineView({
                         <p className="font-semibold text-slate-900 truncate">
                           {lead.fullName}
                         </p>
+                        {lead.status === "PRICE_CHECKED" && (
+                          <span className="inline-block rounded bg-amber-100 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                            Price Checked
+                          </span>
+                        )}
                         <p className="text-[11px] text-slate-600">
                           {lead.fromPostcode} → {lead.toPostcode}
                         </p>
@@ -404,6 +419,11 @@ export function PipelineView({
                             <span className="font-semibold text-slate-900">
                               {lead.fullName}
                             </span>
+                            {lead.status === "PRICE_CHECKED" && (
+                              <span className="rounded bg-amber-100 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                Price Checked
+                              </span>
+                            )}
                             {lead.hasUnreadReply && (
                               <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                                 New Reply
@@ -562,6 +582,11 @@ export function PipelineView({
                     <div className="flex items-center gap-1.5">
                       <Badge variant="purple">{lead.referenceCode}</Badge>
                       <span className="font-bold text-slate-900">{lead.fullName}</span>
+                      {lead.status === "PRICE_CHECKED" && (
+                        <span className="rounded bg-amber-100 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                          Price Checked
+                        </span>
+                      )}
                       {lead.hasUnreadReply && (
                         <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                           Reply

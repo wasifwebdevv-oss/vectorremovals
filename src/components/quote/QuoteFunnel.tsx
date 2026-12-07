@@ -31,8 +31,8 @@ import {
 import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import {
   ACCESS_LEVEL_OPTIONS,
+  EXTRA_VAN_PRICING,
   EXTRAS_PRICING,
-  INVENTORY_PRICING_V21,
   LONG_CARRY_SURCHARGE_GBP,
   PRICING_TIERS,
   PROPERTY_OPTIONS,
@@ -43,6 +43,7 @@ import {
   type PropertySizeId,
 } from "@/config/quotePricing";
 import {
+  INVENTORY_CATALOG_BY_ID,
   PROPERTY_TYPE_GROUPS,
   buildPresetInventoryMap,
   calculateInventoryMetrics,
@@ -66,7 +67,10 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/FormControls";
 import { InventoryPickerStep } from "@/components/quote/InventoryPickerStep";
-import { PriceUnlockDialog } from "@/components/quote/InventoryDialogs";
+import {
+  PriceUnlockDialog,
+  VanFullDialog,
+} from "@/components/quote/InventoryDialogs";
 
 export interface QuoteFunnelProps {
   defaultMoveType?: string;
@@ -126,12 +130,14 @@ export function QuoteFunnel({
   const [dropoffSubtypeId, setDropoffSubtypeId] = useState<string>(() =>
     mapInitialSubtype(defaultMoveType)
   );
+  const [dropoffTypeTouched, setDropoffTypeTouched] = useState(false);
   const [dropoffAccess, setDropoffAccess] =
     useState<AccessLevelId>("ground-or-lift");
   const [dropoffLongCarry, setDropoffLongCarry] = useState(false);
 
   const [distanceInput, setDistanceInput] = useState<string>("");
   const [distanceLookupBusy, setDistanceLookupBusy] = useState(false);
+  const [distanceLookupFailed, setDistanceLookupFailed] = useState(false);
   const [distanceLookupNote, setDistanceLookupNote] = useState("");
 
   const [moveDate, setMoveDate] = useState("");
@@ -139,17 +145,24 @@ export function QuoteFunnel({
   const [preferredTime, setPreferredTime] = useState("Morning (8am – 12pm)");
   const [todayIso, setTodayIso] = useState("");
 
-  // Step 2: Room-Based Inventory & Mode
-  const [usePresetList, setUsePresetList] = useState(false);
-  const [pricingMode, setPricingMode] = useState<PricingMode>("fixed");
-  const [roomCount, setRoomCount] = useState<number>(PRICING_TIERS["2bed"].defaultRooms);
-  const [roomCountTouched, setRoomCountTouched] = useState(false);
-  const [inventory, setInventory] = useState<Record<string, InventoryEntry>>({});
+  // Step 2: Pre-filled Inventory (silent room count & auto mode under the hood)
+  const [inventoryTouched, setInventoryTouched] = useState(false);
+  const [inventory, setInventory] = useState<Record<string, InventoryEntry>>(() => {
+    const initialSubtype = findPropertySubtype(mapInitialSubtype(defaultMoveType));
+    return buildPresetInventoryMap(initialSubtype?.propertySizeId ?? "2bed");
+  });
   const [customItems, setCustomItems] = useState<CustomInventoryEntry[]>([]);
+  const [extraVans, setExtraVans] = useState(0);
+  const [vanFullDialogOpen, setVanFullDialogOpen] = useState(false);
+  const [dismissedOverloadAtVans, setDismissedOverloadAtVans] = useState<number | null>(
+    null
+  );
 
   // Step 3: Package Comparison, Lead-Capture Modal & Circuit Breakers
   const [pricesUnlocked, setPricesUnlocked] = useState(false);
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
+  const [unlockSaving, setUnlockSaving] = useState(false);
+  const [capturedLeadId, setCapturedLeadId] = useState<string | null>(null);
   const [selectedPackage, setSelectedPackage] = useState<PackageTierId>(
     defaultMoveType === "packing" ? "premium" : "standard"
   );
@@ -221,15 +234,38 @@ export function QuoteFunnel({
   );
 
   useEffect(() => {
-    if (roomCountTouched) return;
-    if (propertySize === "studio-1bed" || propertySize === "2bed" || propertySize === "3bed") {
-      setRoomCount(PRICING_TIERS[propertySize].defaultRooms);
-    } else if (propertySize === "4bed-plus") {
-      setRoomCount(7);
-    } else {
-      setRoomCount(5);
+    if (inventoryTouched) return;
+    setInventory(buildPresetInventoryMap(propertySize));
+  }, [propertySize, inventoryTouched]);
+
+  const pricingMode: PricingMode =
+    inventoryMetrics.totalItems > 0 && inventoryPricingCounts.bulkyItemCount <= 4
+      ? "manual"
+      : "fixed";
+
+  const activeNonBoxRooms = useMemo(() => {
+    const rooms = new Set<string>();
+    for (const entry of Object.values(inventory)) {
+      if (!entry || entry.qty <= 0) continue;
+      const cat = INVENTORY_CATALOG_BY_ID[entry.itemId];
+      if (cat && cat.roomId !== "boxes") {
+        rooms.add(cat.roomId);
+      }
     }
-  }, [propertySize, roomCountTouched]);
+    return rooms.size;
+  }, [inventory]);
+
+  const roomCount = useMemo(() => {
+    const baseRooms =
+      propertySize === "studio-1bed" ||
+      propertySize === "2bed" ||
+      propertySize === "3bed"
+        ? PRICING_TIERS[propertySize].defaultRooms
+        : propertySize === "4bed-plus"
+        ? 7
+        : 5;
+    return Math.max(baseRooms, activeNonBoxRooms);
+  }, [propertySize, activeNonBoxRooms]);
 
   const inventorySummaryText = useMemo(
     () => formatInventoryTextSummary(inventoryMetrics),
@@ -261,6 +297,70 @@ export function QuoteFunnel({
     distanceInput.trim() !== "" &&
     Number.isFinite(Number(distanceInput)) &&
     Number(distanceInput) >= 0;
+
+  useEffect(() => {
+    if (
+      !isValidUkPostcodeOrOutcode(fromPostcode) ||
+      !isValidUkPostcodeOrOutcode(toPostcode)
+    ) {
+      return;
+    }
+    if (hasValidDistance) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setDistanceLookupBusy(true);
+      setDistanceLookupFailed(false);
+      try {
+        const qs = new URLSearchParams({
+          from: normalizeUkPostcode(fromPostcode),
+          to: normalizeUkPostcode(toPostcode),
+        });
+        const res = await fetch(`/api/distance?${qs.toString()}`);
+        const data = (await res.json()) as {
+          ok: boolean;
+          distanceMiles?: number;
+          fromPostcode?: string;
+          toPostcode?: string;
+          precision?: "exact" | "outcode";
+          error?: string;
+        };
+
+        if (cancelled) return;
+        if (res.ok && data.ok && typeof data.distanceMiles === "number") {
+          setDistanceInput(String(data.distanceMiles));
+          setDistanceLookupFailed(false);
+          setDistanceLookupNote(
+            data.precision === "outcode"
+              ? `${data.distanceMiles} road miles (estimated) — first 15 miles free`
+              : `${data.distanceMiles} road miles — first 15 miles free`
+          );
+        } else {
+          setDistanceLookupFailed(true);
+          setDistanceLookupNote(
+            data.error ||
+              "Could not calculate automatically — please enter estimated miles below."
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setDistanceLookupFailed(true);
+          setDistanceLookupNote(
+            "Distance lookup unavailable — please enter estimated miles below."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setDistanceLookupBusy(false);
+        }
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [fromPostcode, toPostcode, hasValidDistance]);
 
   const activeVolumeInput =
     inventoryMetrics.totalVolumeM3 > 0
@@ -294,6 +394,7 @@ export function QuoteFunnel({
         hasOverloadSpaces,
         needsClearanceCrossSell,
         moveDate,
+        extraVans,
       }),
     [
       fromPostcode,
@@ -313,6 +414,7 @@ export function QuoteFunnel({
       hasOverloadSpaces,
       needsClearanceCrossSell,
       moveDate,
+      extraVans,
     ]
   );
 
@@ -342,6 +444,7 @@ export function QuoteFunnel({
         hasOverloadSpaces,
         needsClearanceCrossSell,
         moveDate,
+        extraVans,
       }),
     [
       fromPostcode,
@@ -361,11 +464,89 @@ export function QuoteFunnel({
       hasOverloadSpaces,
       needsClearanceCrossSell,
       moveDate,
+      extraVans,
     ]
   );
 
   const activeCalculation =
     selectedPackage === "premium" ? premiumCalculation : standardCalculation;
+
+  const isCapacityOverLimit =
+    inventoryMetrics.totalVolumeM3 > activeCalculation.volumeCapM3 ||
+    inventoryPricingCounts.bulkyItemCount > activeCalculation.maxBulkyInstant ||
+    inventoryPricingCounts.totalBoxCount > activeCalculation.maxBoxesInstant;
+
+  const nextExtraVanPreview = useMemo(() => {
+    const nextCount = Math.min(EXTRA_VAN_PRICING.maxExtraVans, extraVans + 1);
+    return calculateFunnelQuote({
+      fromPostcode,
+      toPostcode,
+      distanceMiles,
+      propertySize,
+      pricingMode,
+      roomCount,
+      pickupAccess,
+      pickupLongCarry,
+      dropoffAccess,
+      dropoffLongCarry,
+      fullPacking: selectedPackage === "premium",
+      dismantleCount,
+      hasSpecialtyItems: false,
+      moveDate,
+      extraVans: nextCount,
+    });
+  }, [
+    extraVans,
+    fromPostcode,
+    toPostcode,
+    distanceMiles,
+    propertySize,
+    pricingMode,
+    roomCount,
+    pickupAccess,
+    pickupLongCarry,
+    dropoffAccess,
+    dropoffLongCarry,
+    selectedPackage,
+    dismantleCount,
+    moveDate,
+  ]);
+
+  useEffect(() => {
+    setExtraVans(0);
+    setDismissedOverloadAtVans(null);
+  }, [propertySize]);
+
+  useEffect(() => {
+    if (
+      step !== 2 ||
+      inCircuitBreaker ||
+      propertySize === "4bed-plus" ||
+      propertySize === "commercial"
+    ) {
+      setVanFullDialogOpen(false);
+      return;
+    }
+
+    if (
+      isCapacityOverLimit &&
+      !hasSpecialtyItems &&
+      extraVans < EXTRA_VAN_PRICING.maxExtraVans &&
+      dismissedOverloadAtVans !== extraVans
+    ) {
+      setVanFullDialogOpen(true);
+    } else if (!isCapacityOverLimit && dismissedOverloadAtVans !== null) {
+      setDismissedOverloadAtVans(null);
+    }
+  }, [
+    step,
+    inCircuitBreaker,
+    propertySize,
+    isCapacityOverLimit,
+    hasSpecialtyItems,
+    extraVans,
+    dismissedOverloadAtVans,
+  ]);
 
   const dateEval = useMemo(
     () => evaluateMoveDateMultiplier(moveDate),
@@ -393,22 +574,24 @@ export function QuoteFunnel({
     setToAddress("45 Ingram Street");
     setToPostcode("G1 1AX");
     setDropoffSubtypeId("2-bed-house");
+    setDropoffTypeTouched(true);
     setDropoffAccess("ground-or-lift");
     setDropoffLongCarry(false);
 
     setDistanceInput("11");
-    setDistanceLookupNote("Sample UK driving distance: 11 miles");
+    setDistanceLookupFailed(false);
+    setDistanceLookupNote("11 road miles — first 15 miles free");
 
     setMoveDate(sampleDate);
     setNoMoveDateYet(false);
     setPreferredTime("Morning (8am – 12pm)");
 
-    setPricingMode("fixed");
-    setRoomCount(4);
-    setRoomCountTouched(false);
-    setUsePresetList(true);
+    setInventoryTouched(true);
     setInventory(buildPresetInventoryMap("2bed"));
     setCustomItems([]);
+    setExtraVans(0);
+    setDismissedOverloadAtVans(null);
+    setVanFullDialogOpen(false);
 
     setPricesUnlocked(true);
     setUnlockModalOpen(false);
@@ -425,16 +608,37 @@ export function QuoteFunnel({
     setStepError("");
   }
 
-  function handleTogglePresetList(next: boolean) {
-    setUsePresetList(next);
-    if (next) {
-      setInventory(buildPresetInventoryMap(propertySize));
-    } else {
-      setInventory({});
-    }
+  function handleResetPreset() {
+    setInventoryTouched(false);
+    setInventory(buildPresetInventoryMap(propertySize));
+    setCustomItems([]);
+    setExtraVans(0);
+    setDismissedOverloadAtVans(null);
+    setVanFullDialogOpen(false);
+  }
+
+  function handleClearInventory() {
+    setInventoryTouched(true);
+    setInventory({});
+    setCustomItems([]);
+    setExtraVans(0);
+    setDismissedOverloadAtVans(null);
+    setVanFullDialogOpen(false);
+  }
+
+  function handleAddExtraVan() {
+    setExtraVans((v) => Math.min(EXTRA_VAN_PRICING.maxExtraVans, v + 1));
+    setDismissedOverloadAtVans(null);
+    setVanFullDialogOpen(false);
+  }
+
+  function handleRemoveExtraVan() {
+    setExtraVans((v) => Math.max(0, v - 1));
+    setDismissedOverloadAtVans(null);
   }
 
   function handleSetItemQty(itemId: string, nextQty: number) {
+    setInventoryTouched(true);
     setInventory((prev) => {
       const copy = { ...prev };
       if (nextQty <= 0) {
@@ -454,6 +658,7 @@ export function QuoteFunnel({
     itemId: string,
     dims: { lengthCm: number; widthCm: number; heightCm: number; weightKg: number }
   ) {
+    setInventoryTouched(true);
     setInventory((prev) => ({
       ...prev,
       [itemId]: {
@@ -466,10 +671,12 @@ export function QuoteFunnel({
   }
 
   function handleAddCustomItem(entry: CustomInventoryEntry) {
+    setInventoryTouched(true);
     setCustomItems((prev) => [...prev, entry]);
   }
 
   function handleUpdateCustomQty(customId: string, nextQty: number) {
+    setInventoryTouched(true);
     setCustomItems((prev) =>
       nextQty <= 0
         ? prev.filter((it) => it.id !== customId)
@@ -513,20 +720,23 @@ export function QuoteFunnel({
         setDistanceInput(String(data.distanceMiles));
         if (data.fromPostcode) setFromPostcode(data.fromPostcode);
         if (data.toPostcode) setToPostcode(data.toPostcode);
+        setDistanceLookupFailed(false);
         setDistanceLookupNote(
           data.precision === "outcode"
-            ? `Calculated UK driving distance: ${data.distanceMiles} miles (estimated via postcode district)`
-            : `Calculated UK driving distance: ${data.distanceMiles} miles`
+            ? `${data.distanceMiles} road miles (estimated) — first 15 miles free`
+            : `${data.distanceMiles} road miles — first 15 miles free`
         );
         return data.distanceMiles;
       }
 
+      setDistanceLookupFailed(true);
       setDistanceLookupNote(
         data.error ||
           "Could not calculate automatically — please enter estimated miles below."
       );
       return null;
     } catch {
+      setDistanceLookupFailed(true);
       setDistanceLookupNote(
         "Distance lookup unavailable — please enter estimated miles below."
       );
@@ -578,8 +788,9 @@ export function QuoteFunnel({
     if (!hasValidDistance) {
       const lookedUp = await handleLookupDistance();
       if (lookedUp === null) {
+        setDistanceLookupFailed(true);
         setStepError(
-          "Click 'Calculate' or enter approximate road miles to continue."
+          "Please enter your approximate driving miles below to continue."
         );
         return;
       }
@@ -641,6 +852,80 @@ export function QuoteFunnel({
     setStep(targetStep);
   }
 
+  async function handleUnlockPrices() {
+    if (unlockSaving) return;
+    setUnlockSaving(true);
+    try {
+      const resolvedName = fullName.trim() || (testMode ? "Alex Tester" : "");
+      const resolvedEmail = email.trim() || (testMode ? "alex@example.co.uk" : "");
+      const resolvedPhone = phone.trim() || (testMode ? "07700 900555" : "");
+
+      if (resolvedName && resolvedEmail && resolvedPhone) {
+        const res = await fetch("/api/quotes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            isPriceUnlockLead: true,
+            isCustomQuote: false,
+            existingLeadId: capturedLeadId || undefined,
+            fullName: resolvedName,
+            email: resolvedEmail,
+            phone: resolvedPhone,
+            fromAddress: fromAddress.trim() || "To be confirmed",
+            toAddress: toAddress.trim() || "To be confirmed",
+            fromPostcode: normalizeUkPostcode(fromPostcode || "EH1 1AA"),
+            toPostcode: normalizeUkPostcode(toPostcode || "G1 1AX"),
+            fromFloor: pickupAccess,
+            fromLift: pickupLongCarry ? "long-carry" : "standard",
+            toFloor: dropoffAccess,
+            toLift: dropoffLongCarry ? "long-carry" : "standard",
+            moveDate: moveDate || "Flexible / TBC",
+            preferredTime,
+            moveType: propertySize,
+            pickupPropertyType: pickupSubtype?.label || "2 Bed House",
+            dropoffPropertyType: dropoffSubtype?.label || "2 Bed House",
+            vanSize: activeCalculation.vanSizeSlug,
+            vehicleLabel: activeCalculation.vehicleLabel,
+            helpers: activeCalculation.helpersSlug,
+            needsPacking: selectedPackage === "premium",
+            needsStorage: false,
+            packageTier: selectedPackage,
+            inventoryItemCount: inventoryMetrics.totalItems,
+            inventoryVolumeM3: inventoryMetrics.totalVolumeM3,
+            inventoryJson: JSON.stringify(inventoryMetrics.roomGroups),
+            largeItems: inventorySummaryText || undefined,
+            pricingMode,
+            roomCount,
+            extraVans,
+            bulkyItemCount: inventoryPricingCounts.bulkyItemCount,
+            largeBoxCount: inventoryPricingCounts.largeBoxCount,
+            mediumBoxCount: inventoryPricingCounts.mediumBoxCount,
+            smallBoxOrItemCount: inventoryPricingCounts.smallBoxOrItemCount,
+            totalBoxCount: inventoryPricingCounts.totalBoxCount,
+            pickupLongCarry,
+            dropoffLongCarry,
+            dismantleCount,
+            hasSpecialtyItems,
+            hasOverloadSpaces,
+            needsClearanceCrossSell,
+            distanceMiles: hasValidDistance ? distanceMiles : 0,
+            attribution: getAttribution(),
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; id?: string };
+        if (res.ok && data.ok && data.id) {
+          setCapturedLeadId(data.id);
+        }
+      }
+    } catch {
+      // Never block user from seeing their unlocked prices if background save fails
+    } finally {
+      setPricesUnlocked(true);
+      setUnlockModalOpen(false);
+      setUnlockSaving(false);
+    }
+  }
+
   async function handleCustomQuoteSubmit(e: React.FormEvent) {
     e.preventDefault();
     setStepError("");
@@ -679,6 +964,7 @@ export function QuoteFunnel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           isCustomQuote: true,
+          existingLeadId: capturedLeadId || undefined,
           fullName: resolvedName,
           email: resolvedEmail,
           phone: resolvedPhone,
@@ -706,6 +992,7 @@ export function QuoteFunnel({
           inventoryJson: JSON.stringify(inventoryMetrics.roomGroups),
           pricingMode,
           roomCount,
+          extraVans,
           pickupLongCarry,
           dropoffLongCarry,
           dismantleCount,
@@ -832,6 +1119,7 @@ export function QuoteFunnel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          existingLeadId: capturedLeadId || undefined,
           fullName: resolvedFullName,
           email: resolvedEmail,
           phone: resolvedPhone,
@@ -843,6 +1131,7 @@ export function QuoteFunnel({
           propertySize: activeCalculation.isCircuitBreaker ? "2bed" : propertySize,
           pricingMode,
           roomCount,
+          extraVans,
           bulkyItemCount: inventoryPricingCounts.bulkyItemCount,
           largeBoxCount: inventoryPricingCounts.largeBoxCount,
           mediumBoxCount: inventoryPricingCounts.mediumBoxCount,
@@ -1012,10 +1301,10 @@ export function QuoteFunnel({
                 : step === 1
                 ? "Enter both UK addresses, property sizes, and move date to build your inventory."
                 : step === 2
-                ? "Build your room-by-room inventory or use our starter list for an accurate Luton van quote."
+                ? "We've pre-filled a typical starter list — adjust any items before seeing your instant price."
                 : step === 3
                 ? `Compare Standard Removal vs Full Pack & Move, then lock your slot with a refundable ${activeCalculation.depositPercent}% card hold.`
-                : `Verify your route, volume cap (${activeCalculation.volumeCapM3} m³), and details before placing your ${activeCalculation.depositPercent}% card hold.`}
+                : `Verify your route and contact details below to place your ${activeCalculation.depositPercent}% refundable card hold.`}
             </p>
           </div>
 
@@ -1360,13 +1649,8 @@ export function QuoteFunnel({
                         value={pickupSubtypeId}
                         onChange={(e) => {
                           setPickupSubtypeId(e.target.value);
-                          if (usePresetList) {
-                            const nextSubtype = findPropertySubtype(e.target.value);
-                            if (nextSubtype) {
-                              setInventory(
-                                buildPresetInventoryMap(nextSubtype.propertySizeId)
-                              );
-                            }
+                          if (!dropoffTypeTouched) {
+                            setDropoffSubtypeId(e.target.value);
                           }
                         }}
                       >
@@ -1422,13 +1706,13 @@ export function QuoteFunnel({
                       <span>
                         {regionInfo.isInstantEligible ? (
                           <>
-                            Service Region: <strong>{regionInfo.label}</strong>{" "}
-                            (Rate ×{regionInfo.multiplier.toFixed(2)})
+                            <span className="font-semibold text-emerald-700">✓ We cover</span>{" "}
+                            <strong>{regionInfo.label}</strong>
                           </>
                         ) : (
                           <>
-                            Outside instant Scotland &amp; London zones — click{" "}
-                            <strong>Next Step</strong> to submit a quick Nationwide Partner Custom Quote.
+                            Outside Scotland &amp; London instant zones — click{" "}
+                            <strong>Next Step</strong> for a fast partner custom quote.
                           </>
                         )}
                       </span>
@@ -1443,7 +1727,7 @@ export function QuoteFunnel({
                       className="h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
                     />
                     <span>
-                      Long carry at pickup (van parks &gt;30m from front door, +£
+                      Van needs to park over 30m from front door (+£
                       {LONG_CARRY_SURCHARGE_GBP})
                     </span>
                   </label>
@@ -1507,7 +1791,10 @@ export function QuoteFunnel({
                       <Select
                         id={`${formUid}-to-type`}
                         value={dropoffSubtypeId}
-                        onChange={(e) => setDropoffSubtypeId(e.target.value)}
+                        onChange={(e) => {
+                          setDropoffTypeTouched(true);
+                          setDropoffSubtypeId(e.target.value);
+                        }}
                       >
                         {PROPERTY_TYPE_GROUPS.map((grp) => (
                           <optgroup key={grp.group} label={grp.group}>
@@ -1558,7 +1845,7 @@ export function QuoteFunnel({
                       className="h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
                     />
                     <span>
-                      Long carry at delivery (van parks &gt;30m from front door, +£
+                      Van needs to park over 30m from front door (+£
                       {LONG_CARRY_SURCHARGE_GBP})
                     </span>
                   </label>
@@ -1566,45 +1853,64 @@ export function QuoteFunnel({
 
                 {/* Distance + Move Date Card */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                      <label
-                        htmlFor={`${formUid}-dist`}
-                        className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
-                      >
-                        UK Driving Distance (Miles) *
-                      </label>
-                      <div className="flex gap-2">
-                        <Input
-                          id={`${formUid}-dist`}
-                          type="number"
-                          min={0}
-                          max={1000}
-                          value={distanceInput}
-                          onChange={(e) => setDistanceInput(e.target.value)}
-                          placeholder="Auto or enter miles"
-                        />
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={distanceLookupBusy}
-                          onClick={() => void handleLookupDistance()}
-                          className="shrink-0"
-                        >
-                          {distanceLookupBusy ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Route className="h-4 w-4 text-brand-orange" />
-                          )}
-                          <span>Calculate</span>
-                        </Button>
-                      </div>
-                      {distanceLookupNote && (
-                        <p className="text-xs font-medium text-brand-purple">
-                          {distanceLookupNote}
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 flex flex-col justify-between">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                          Route Distance
                         </p>
-                      )}
+                        {distanceLookupBusy ? (
+                          <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-brand-purple">
+                            <Loader2 className="h-4 w-4 animate-spin text-brand-orange shrink-0" />
+                            <span>Calculating UK driving distance…</span>
+                          </div>
+                        ) : hasValidDistance && !distanceLookupFailed ? (
+                          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs">
+                            <span className="font-semibold text-emerald-900">
+                              ✓ {distanceMiles} road miles — first 15 miles free
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setDistanceLookupFailed(true)}
+                              className="text-[11px] font-semibold text-slate-500 hover:text-brand-purple underline shrink-0"
+                            >
+                              Edit
+                            </button>
+                          </div>
+                        ) : distanceLookupFailed ? (
+                          <div className="mt-2 space-y-2">
+                            <div className="flex gap-2">
+                              <Input
+                                id={`${formUid}-dist`}
+                                type="number"
+                                min={0}
+                                max={1500}
+                                value={distanceInput}
+                                onChange={(e) => setDistanceInput(e.target.value)}
+                                placeholder="Enter approx. miles"
+                              />
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={distanceLookupBusy}
+                                onClick={() => void handleLookupDistance()}
+                                className="shrink-0"
+                              >
+                                <Route className="h-4 w-4 text-brand-orange" />
+                                <span>Retry</span>
+                              </Button>
+                            </div>
+                            {distanceLookupNote && (
+                              <p className="text-[11px] text-amber-800">{distanceLookupNote}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="mt-2.5 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
+                            Enter both postcodes above to calculate miles automatically.
+                          </p>
+                        )}
+                      </div>
                       <p className="text-[11px] text-slate-500">
-                        0–15 mi Free • 16+ mi £1.80/mi (1–2 Bed) or £2.40/mi (3-Bed) • No distance cap.
+                        First 15 miles included free • No distance limit.
                       </p>
                     </div>
 
@@ -1640,12 +1946,16 @@ export function QuoteFunnel({
                           className={`text-[11px] font-semibold ${
                             dateEval.isUrgentUnder48h || dateEval.multiplier > 1
                               ? "text-amber-700"
-                              : "text-slate-500"
+                              : "text-emerald-700"
                           }`}
                         >
                           {dateEval.isUrgentUnder48h
-                            ? "Within 48 hours — we check urgent crew availability via WhatsApp/phone before any card hold."
-                            : dateEval.reason}
+                            ? "Within 48 hours — we check urgent crew availability before any card hold."
+                            : dateEval.isShortNotice
+                            ? "Short-notice move date (2–6 days away)"
+                            : dateEval.isPeakDay
+                            ? "Peak weekend or month-end moving date"
+                            : "✓ Standard midweek rate"}
                         </p>
                       )}
                     </div>
@@ -1728,15 +2038,9 @@ export function QuoteFunnel({
             <div className="space-y-4">
               <InventoryPickerStep
                 presetLabel={presetLabel}
-                usePresetList={usePresetList}
-                onTogglePresetList={handleTogglePresetList}
-                pricingMode={pricingMode}
-                onChangePricingMode={setPricingMode}
-                roomCount={roomCount}
-                onChangeRoomCount={(next) => {
-                  setRoomCountTouched(true);
-                  setRoomCount(next);
-                }}
+                includedBulkyItems={standardCalculation.includedBulkyItems}
+                onResetPreset={handleResetPreset}
+                onClearInventory={handleClearInventory}
                 inventoryPricingCounts={inventoryPricingCounts}
                 inventory={inventory}
                 customItems={customItems}
@@ -1757,6 +2061,12 @@ export function QuoteFunnel({
                 isVolumeOverLimit={
                   inventoryMetrics.totalVolumeM3 > activeCalculation.volumeCapM3
                 }
+                isCapacityOverLimit={isCapacityOverLimit}
+                extraVans={extraVans}
+                maxExtraVans={EXTRA_VAN_PRICING.maxExtraVans}
+                extraVanFeeGbp={EXTRA_VAN_PRICING.feePerExtraVanGbp}
+                onAddExtraVan={handleAddExtraVan}
+                onRemoveExtraVan={handleRemoveExtraVan}
                 isCircuitBreaker={activeCalculation.isCircuitBreaker}
                 testMode={testMode}
                 onBack={() => handleGoToStep(1)}
@@ -1774,7 +2084,7 @@ export function QuoteFunnel({
             </div>
           )}
 
-          {/* STAGE 3: PACKAGE SELECTION (STANDARD VS PREMIUM FULL PACK & MOVE) */}
+          {/* STAGE 3: PACKAGE SELECTION (PRICES FIRST + COMPACT EXTRAS BELOW) */}
           {step === 3 && (
             <div className="space-y-6">
               {!effectivePricesUnlocked && (
@@ -1782,7 +2092,7 @@ export function QuoteFunnel({
                   <div className="flex items-center gap-2.5 text-xs sm:text-sm text-brand-purple font-medium">
                     <Lock className="h-4 w-4 text-brand-orange shrink-0" />
                     <span>
-                      Your fixed quotes for <strong>{inventoryMetrics.totalItems} items</strong> are ready — enter your name, email &amp; phone to reveal prices.
+                      Your fixed quotes for <strong>{inventoryMetrics.totalItems} items</strong> are ready — enter your details to reveal prices.
                     </span>
                   </div>
                   <Button
@@ -1795,176 +2105,7 @@ export function QuoteFunnel({
                 </div>
               )}
 
-              {/* Optional Extras & Move Date Confirmation Row */}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="font-heading text-sm font-bold text-slate-900">
-                      Furniture Dismantling &amp; Reassembly
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      Beds, wardrobes &amp; dining tables (+£{EXTRAS_PRICING.dismantlePerItemGbp}/item, 0–{EXTRAS_PRICING.dismantleMaxItems})
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      aria-label="Decrease dismantle count"
-                      onClick={() => setDismantleCount((c) => Math.max(0, c - 1))}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </button>
-                    <span className="w-7 text-center font-heading text-base font-bold text-brand-purple">
-                      {dismantleCount}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Increase dismantle count"
-                      onClick={() =>
-                        setDismantleCount((c) =>
-                          Math.min(EXTRAS_PRICING.dismantleMaxItems, c + 1)
-                        )
-                      }
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor={`${formUid}-pkg-date`}
-                      className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-                    >
-                      Confirmed Move Date
-                    </label>
-                    <Input
-                      id={`${formUid}-pkg-date`}
-                      type="date"
-                      min={todayIso || undefined}
-                      value={moveDate}
-                      onChange={(e) => {
-                        setMoveDate(e.target.value);
-                        setNoMoveDateYet(false);
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`${formUid}-pkg-time`}
-                      className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-                    >
-                      Arrival Window
-                    </label>
-                    <Select
-                      id={`${formUid}-pkg-time`}
-                      value={preferredTime}
-                      onChange={(e) => setPreferredTime(e.target.value)}
-                    >
-                      <option value="Morning (8am – 12pm)">Morning (8am – 12pm)</option>
-                      <option value="Afternoon (12pm – 4pm)">Afternoon (12pm – 4pm)</option>
-                      <option value="Evening (4pm onwards)">Evening (4pm onwards)</option>
-                      <option value="Flexible">Flexible / Any Time</option>
-                    </Select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Conversion Highlights & Sunday Peak Rule Note */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold text-emerald-900">
-                  <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
-                  <span>Fixed Stair Fee — No Hourly Stair Meter</span>
-                </div>
-                <div className="rounded-xl border border-brand-purple/20 bg-brand-slate px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold text-brand-purple">
-                  <Truck className="h-4 w-4 text-brand-orange shrink-0" />
-                  <span>Dedicated Local Crew — No Multi-Drop Part-Load Sharing</span>
-                </div>
-              </div>
-
-              {moveDate && (
-                <div
-                  className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm ${
-                    dateEval.isUrgentUnder48h || dateEval.multiplier > 1
-                      ? "border-amber-200 bg-amber-50"
-                      : "border-slate-200 bg-white"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 text-slate-800">
-                    <Calendar className="h-4 w-4 shrink-0 text-brand-orange" />
-                    <div>
-                      <span>
-                        Rate Rule for <strong>{moveDate}</strong>:{" "}
-                        <strong className="text-brand-purple">{dateEval.reason}</strong>
-                      </span>
-                      <p className="text-[11px] text-slate-600 mt-0.5">
-                        Fri/Sat/Sun/Month-End (×1.15) and Short Notice 2–6 days (×1.20) are capped at ×1.20 max — never stacked.
-                      </p>
-                    </div>
-                  </div>
-                  <span className="font-bold shrink-0 text-brand-purple">
-                    {dateEval.isUrgentUnder48h
-                      ? "< 48h Check"
-                      : `×${dateEval.multiplier.toFixed(2)}`}
-                  </span>
-                </div>
-              )}
-
-              {/* Additional Load Checks & Cross-Sell (Spec Step 4) */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 text-xs sm:text-sm">
-                <p className="font-heading text-xs font-bold uppercase tracking-wider text-brand-purple">
-                  Important Move Checks &amp; Optional Clearance
-                </p>
-                <div className="grid grid-cols-1 gap-2.5">
-                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={hasManualHeavyItems}
-                      onChange={(e) => setHasManualHeavyItems(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                    />
-                    <span>
-                      Move includes a piano, safe, or single item over 100kg{" "}
-                      <span className="text-slate-500">(triggers Specialist Quote)</span>
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={hasOverloadSpaces}
-                      onChange={(e) => setHasOverloadSpaces(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                    />
-                    <span>
-                      Includes full loft, garage, or shed contents{" "}
-                      {(propertySize === "2bed" || propertySize === "3bed") && (
-                        <span className="text-slate-500">
-                          (2-min WhatsApp video walkthrough on {tierConfig.label})
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={needsClearanceCrossSell}
-                      onChange={(e) => setNeedsClearanceCrossSell(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                    />
-                    <span>
-                      Also interested in pre-move furniture / unwanted item clearance?{" "}
-                      <span className="text-emerald-700 font-semibold">
-                        (£0 added today — we&apos;ll message a separate clearance quote)
-                      </span>
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Two Package Cards (Standard Removal vs Full Pack & Move) */}
+              {/* Two Package Cards FIRST (Above the Fold) */}
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {/* 1. Standard Removal Card */}
                 <div className="flex flex-col justify-between rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-card">
@@ -1978,10 +2119,7 @@ export function QuoteFunnel({
                           Removal Service
                         </h3>
                         <p className="mt-1 text-xs text-slate-200">
-                          {standardCalculation.vehicleLabel} •{" "}
-                          {pricingMode === "fixed"
-                            ? `Includes ${standardCalculation.includedBulkyItems} bulky items (+£${INVENTORY_PRICING_V21.bulkyItemGbp}/extra)`
-                            : "Callout + £35/bulky (£250 floor)"}
+                          Dedicated Luton van &amp; uniformed local crew
                         </p>
                       </div>
                       <Truck className="h-6 w-6 text-brand-orange shrink-0" />
@@ -2004,24 +2142,29 @@ export function QuoteFunnel({
                             !effectivePricesUnlocked ? "blur-sm select-none" : ""
                           }`}
                         >
-                          {standardCalculation.depositPercent}% Vecto Booking Fee hold today:{" "}
+                          {standardCalculation.depositPercent}% refundable deposit hold today:{" "}
                           <strong className="text-brand-orange">
                             {formatGbp(standardCalculation.depositDueNow)}
                           </strong>{" "}
-                          • {standardCalculation.balancePercent}% to crew:{" "}
+                          • {standardCalculation.balancePercent}% payable on move day:{" "}
                           <strong>{formatGbp(standardCalculation.balanceDue)}</strong>
                         </p>
                       </div>
 
                       <ul className="space-y-2 text-xs text-slate-700">
                         {[
-                          `${standardCalculation.vehicleLabel} (up to ${standardCalculation.volumeCapM3} m³)`,
+                          standardCalculation.vehicleLabel,
+                          ...(extraVans > 0
+                            ? [
+                                `+${extraVans} Extra Luton Van & +${extraVans} Extra Mover included`,
+                              ]
+                            : []),
                           pricingMode === "fixed"
-                            ? `Includes ${standardCalculation.includedBulkyItems} bulky items (+£35 extra, boxes £4/£3/£2)`
-                            : "Callout + £35/bulky item + boxes £4/£3/£2 (£250 floor)",
+                            ? `Up to ${standardCalculation.includedBulkyItems} large furniture items & listed boxes included`
+                            : "Sized to your listed items with £250 minimum base",
                           "Complimentary £50,000 goods-in-transit cover",
-                          "First 15 driving miles included at £0 • £0/room fee",
-                          "Fixed Stair Fee — No Hourly Stair Meter",
+                          "First 15 driving miles included free",
+                          "Fixed stair fee — no hourly stair meter",
                         ].map((item) => (
                           <li key={item} className="flex items-start gap-2">
                             <Check className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -2063,8 +2206,8 @@ export function QuoteFunnel({
                           Full Pack &amp; Move
                         </h3>
                         <p className="mt-1 text-xs text-orange-50">
-                          Tier-matched full packing crew + all boxes, tape &amp; paper (+
-                          {formatGbp(tierConfig.packingFee)} for {tierConfig.label}).
+                          Full packing crew + all boxes, tape &amp; materials (+
+                          {formatGbp(tierConfig.packingFee)})
                         </p>
                       </div>
                       <PackageCheck className="h-6 w-6 text-white shrink-0" />
@@ -2087,11 +2230,11 @@ export function QuoteFunnel({
                             !effectivePricesUnlocked ? "blur-sm select-none" : ""
                           }`}
                         >
-                          {premiumCalculation.depositPercent}% Vecto Booking Fee hold today:{" "}
+                          {premiumCalculation.depositPercent}% refundable deposit hold today:{" "}
                           <strong className="text-brand-orange">
                             {formatGbp(premiumCalculation.depositDueNow)}
                           </strong>{" "}
-                          • {premiumCalculation.balancePercent}% to crew:{" "}
+                          • {premiumCalculation.balancePercent}% payable on move day:{" "}
                           <strong>{formatGbp(premiumCalculation.balanceDue)}</strong>
                         </p>
                       </div>
@@ -2099,9 +2242,9 @@ export function QuoteFunnel({
                       <ul className="space-y-2 text-xs text-slate-700">
                         {[
                           "Everything included in Standard Removal",
-                          `Full home & fragile packing (+£${PRICING_TIERS[premiumCalculation.effectiveTierId].packingFee} tier pack rate)`,
+                          "Full home & fragile packing service",
                           "Double-walled boxes, bubble wrap & kraft paper included",
-                          "Dedicated Local Crew — No Multi-Drop Part-Load Sharing",
+                          "Dedicated local crew — no multi-drop part-load sharing",
                           "Priority morning dispatch guarantee",
                         ].map((item) => (
                           <li key={item} className="flex items-start gap-2">
@@ -2132,13 +2275,149 @@ export function QuoteFunnel({
                 </div>
               </div>
 
+              {/* Conversion Highlights directly under the price cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold text-emerald-900">
+                  <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <span>Fixed Stair Fee — No Hourly Stair Meter</span>
+                </div>
+                <div className="rounded-xl border border-brand-purple/20 bg-brand-slate px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold text-brand-purple">
+                  <Truck className="h-4 w-4 text-brand-orange shrink-0" />
+                  <span>Dedicated Local Crew — No Multi-Drop Part-Load Sharing</span>
+                </div>
+              </div>
+
+              {/* One Compact Card Below Prices: Optional Extras & Move Checks */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-4">
+                <p className="font-heading text-xs font-bold uppercase tracking-wider text-brand-purple">
+                  Optional Extras &amp; Move Checks
+                </p>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-center">
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                    <div>
+                      <p className="font-heading text-sm font-bold text-slate-900">
+                        Furniture Dismantling
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Beds &amp; wardrobes (+£{EXTRAS_PRICING.dismantlePerItemGbp}/item)
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        aria-label="Decrease dismantle count"
+                        onClick={() => setDismantleCount((c) => Math.max(0, c - 1))}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-6 text-center font-heading text-sm font-bold text-brand-purple">
+                        {dismantleCount}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Increase dismantle count"
+                        onClick={() =>
+                          setDismantleCount((c) =>
+                            Math.min(EXTRAS_PRICING.dismantleMaxItems, c + 1)
+                          )
+                        }
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`${formUid}-pkg-time`}
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                    >
+                      Preferred Arrival Window
+                    </label>
+                    <Select
+                      id={`${formUid}-pkg-time`}
+                      value={preferredTime}
+                      onChange={(e) => setPreferredTime(e.target.value)}
+                    >
+                      <option value="Morning (8am – 12pm)">Morning (8am – 12pm)</option>
+                      <option value="Afternoon (12pm – 4pm)">Afternoon (12pm – 4pm)</option>
+                      <option value="Evening (4pm onwards)">Evening (4pm onwards)</option>
+                      <option value="Flexible">Flexible / Any Time</option>
+                    </Select>
+                  </div>
+                </div>
+
+                {(!moveDate || noMoveDateYet) && (
+                  <div className="sm:max-w-xs">
+                    <label
+                      htmlFor={`${formUid}-pkg-date`}
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                    >
+                      Confirmed Move Date
+                    </label>
+                    <Input
+                      id={`${formUid}-pkg-date`}
+                      type="date"
+                      min={todayIso || undefined}
+                      value={moveDate}
+                      onChange={(e) => {
+                        setMoveDate(e.target.value);
+                        setNoMoveDateYet(false);
+                      }}
+                    />
+                  </div>
+                )}
+
+                <div className="border-t border-slate-200 pt-3 grid grid-cols-1 gap-2 text-xs sm:text-sm">
+                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={hasManualHeavyItems}
+                      onChange={(e) => setHasManualHeavyItems(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Move includes a piano, safe, or item over 100kg
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={hasOverloadSpaces}
+                      onChange={(e) => setHasOverloadSpaces(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Includes full loft, garage, or shed contents
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={needsClearanceCrossSell}
+                      onChange={(e) => setNeedsClearanceCrossSell(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      Also interested in unwanted furniture / item clearance{" "}
+                      <span className="text-emerald-700 font-semibold">
+                        (£0 added today)
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
               <div className="flex items-center justify-between border-t border-slate-100 pt-4">
                 <Button type="button" variant="outline" onClick={() => handleGoToStep(2)}>
                   <ArrowLeft className="h-4 w-4" />
                   <span>Back to Inventory</span>
                 </Button>
                 <p className="text-xs text-slate-500">
-                  {inventoryMetrics.totalItems} items • {inventoryMetrics.totalVolumeM3} m³
+                  {inventoryMetrics.totalItems} item{inventoryMetrics.totalItems === 1 ? "" : "s"} selected
                 </p>
               </div>
             </div>
@@ -2159,113 +2438,145 @@ export function QuoteFunnel({
                 </div>
               </div>
 
-              {/* Itemized Price Breakdown (v2.1 — £0 Room Service Charge) */}
+              {/* Clean Plain-English Price Breakdown (non-£0 lines only) */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-slate-600">
-                    {pricingMode === "manual"
-                      ? `Vehicle Callout (${PRICING_TIERS[activeCalculation.effectiveTierId].label} • ${activeCalculation.vehicleLabel})`
-                      : `Core Tier Base (${PRICING_TIERS[activeCalculation.effectiveTierId].label} • includes ${activeCalculation.includedBulkyItems} bulky)`}
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {formatGbp(activeCalculation.baseRate)}
-                  </span>
-                </div>
-                {activeCalculation.extraBulkyCount > 0 && (
+                {pricingMode === "manual" && activeCalculation.minimumFloorAdjustment > 0 ? (
                   <div className="flex justify-between">
                     <span className="text-slate-600">
-                      {pricingMode === "manual"
-                        ? `Bulky Items (${activeCalculation.extraBulkyCount} × £${INVENTORY_PRICING_V21.bulkyItemGbp})`
-                        : `Extra Bulky Items (${activeCalculation.extraBulkyCount} beyond allowance × £${INVENTORY_PRICING_V21.bulkyItemGbp})`}
+                      Small Move Base (Minimum £250)
                     </span>
                     <span className="font-semibold text-slate-900">
-                      {formatGbp(activeCalculation.extraBulkyFee)}
+                      {formatGbp(activeCalculation.step1Total)}
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">
+                        {PRICING_TIERS[activeCalculation.effectiveTierId].label} Removal Package
+                      </span>
+                      <span className="font-semibold text-slate-900">
+                        {formatGbp(activeCalculation.baseRate)}
+                      </span>
+                    </div>
+                    {activeCalculation.extraBulkyFee > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">
+                          {pricingMode === "manual"
+                            ? `Large Furniture Items (${activeCalculation.extraBulkyCount})`
+                            : `Extra Large Items (${activeCalculation.extraBulkyCount})`}
+                        </span>
+                        <span className="font-semibold text-slate-900">
+                          {formatGbp(activeCalculation.extraBulkyFee)}
+                        </span>
+                      </div>
+                    )}
+                    {activeCalculation.boxesAndSmallFee > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">
+                          Boxes &amp; Small Items (
+                          {activeCalculation.largeBoxCount +
+                            activeCalculation.mediumBoxCount +
+                            activeCalculation.smallBoxOrItemCount}
+                          )
+                        </span>
+                        <span className="font-semibold text-slate-900">
+                          {formatGbp(activeCalculation.boxesAndSmallFee)}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )}
+                {activeCalculation.extraVanFee > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">
+                      Extra Luton Van &amp; Mover (×{activeCalculation.extraVans})
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      {formatGbp(activeCalculation.extraVanFee)}
                     </span>
                   </div>
                 )}
-                {activeCalculation.boxesAndSmallFee > 0 && (
+                {activeCalculation.distanceFee > 0 && (
                   <div className="flex justify-between">
                     <span className="text-slate-600">
-                      Boxes &amp; Small Items ({activeCalculation.largeBoxCount}L @ £4,{" "}
-                      {activeCalculation.mediumBoxCount}M @ £3, {activeCalculation.smallBoxOrItemCount}S @ £2)
+                      Driving Distance ({distanceMiles} miles — first 15 mi free)
                     </span>
                     <span className="font-semibold text-slate-900">
-                      {formatGbp(activeCalculation.boxesAndSmallFee)}
+                      {formatGbp(activeCalculation.distanceFee)}
                     </span>
                   </div>
                 )}
-                {activeCalculation.minimumFloorAdjustment > 0 && (
+                {activeCalculation.pickupAccessFee > 0 && (
                   <div className="flex justify-between">
                     <span className="text-slate-600">
-                      Minimum Callout Floor Adjustment (£{INVENTORY_PRICING_V21.manualMinimumFloorGbp} min)
+                      Pickup Access &amp; Stairs ({normalizeUkPostcode(fromPostcode)})
                     </span>
                     <span className="font-semibold text-slate-900">
-                      +{formatGbp(activeCalculation.minimumFloorAdjustment)}
+                      {formatGbp(activeCalculation.pickupAccessFee)}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between">
-                  <span className="text-slate-600">
-                    Distance Fee ({distanceMiles} miles — first 15 mi free)
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {formatGbp(activeCalculation.distanceFee)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">
-                    Pickup Access ({normalizeUkPostcode(fromPostcode)})
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {formatGbp(activeCalculation.pickupAccessFee)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">
-                    Delivery Access ({normalizeUkPostcode(toPostcode)})
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {formatGbp(activeCalculation.dropoffAccessFee)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">
-                    Package &amp; Extras (
-                    {selectedPackage === "premium"
-                      ? "Full Pack & Move"
-                      : "Standard Removal"}
-                    , Dismantling: {dismantleCount})
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {formatGbp(activeCalculation.extrasTotal)}
-                  </span>
-                </div>
-                {activeCalculation.regionalMultiplier > 1 && (
+                {activeCalculation.dropoffAccessFee > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">
+                      Delivery Access &amp; Stairs ({normalizeUkPostcode(toPostcode)})
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      {formatGbp(activeCalculation.dropoffAccessFee)}
+                    </span>
+                  </div>
+                )}
+                {activeCalculation.packingFee > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">
+                      Full Packing &amp; Materials
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      {formatGbp(activeCalculation.packingFee)}
+                    </span>
+                  </div>
+                )}
+                {activeCalculation.dismantleFee > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">
+                      Furniture Dismantling ({dismantleCount} item
+                      {dismantleCount === 1 ? "" : "s"})
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      {formatGbp(activeCalculation.dismantleFee)}
+                    </span>
+                  </div>
+                )}
+                {activeCalculation.regionalAdjustment > 0 && (
                   <div className="flex justify-between border-t border-slate-200 pt-2.5">
                     <span className="text-slate-600">
-                      {activeCalculation.regionLabel} Rate (×
-                      {activeCalculation.regionalMultiplier.toFixed(2)})
+                      {activeCalculation.regionLabel} Service Area Rate
                     </span>
                     <span className="font-semibold text-slate-900">
                       +{formatGbp(activeCalculation.regionalAdjustment)}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-slate-200 pt-2.5">
-                  <span className="text-slate-600">{activeCalculation.peakReason}</span>
-                  <span className="font-semibold text-slate-900">
-                    {activeCalculation.peakAdjustment > 0
-                      ? `+${formatGbp(activeCalculation.peakAdjustment)}`
-                      : "£0"}
-                  </span>
-                </div>
+                {activeCalculation.peakAdjustment > 0 && (
+                  <div className="flex justify-between border-t border-slate-200 pt-2.5">
+                    <span className="text-slate-600">
+                      {dateEval.isShortNotice
+                        ? "Short-Notice Date Rate"
+                        : "Peak Weekend / Month-End Rate"}
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      +{formatGbp(activeCalculation.peakAdjustment)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-slate-300 pt-3 text-base font-bold text-brand-purple">
-                  <span>Total Fixed Quote (Inc. VAT)</span>
+                  <span>Total Fixed Price (Inc. VAT)</span>
                   <span>{formatGbp(activeCalculation.totalQuote)}</span>
                 </div>
                 <div className="flex justify-between rounded-xl bg-brand-purple px-4 py-3 text-white font-bold">
                   <span>
-                    {activeCalculation.depositPercent}% Vecto Agency Booking Fee Hold Today
+                    {activeCalculation.depositPercent}% Refundable Deposit Hold Today
                   </span>
                   <span className="text-brand-orange text-lg">
                     {formatGbp(activeCalculation.depositDueNow)}
@@ -2273,16 +2584,16 @@ export function QuoteFunnel({
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-600">
                   <span>
-                    Stripe pre-authorisation only — £0 fee if released before dispatch.
+                    Card hold only — £0 fee if cancelled before dispatch.
                   </span>
                   <span className="font-semibold text-slate-800">
-                    {activeCalculation.balancePercent}% payable to Operating Partner on move day:{" "}
+                    {activeCalculation.balancePercent}% balance payable on move day:{" "}
                     {formatGbp(activeCalculation.balanceDue)}
                   </span>
                 </div>
                 {needsClearanceCrossSell && (
                   <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-medium">
-                    Pre-move clearance flagged — £0 added today; our coordinator will send a separate WhatsApp quote.
+                    Pre-move clearance flagged — £0 added today; our coordinator will send a separate quote.
                   </p>
                 )}
               </div>
@@ -2291,8 +2602,8 @@ export function QuoteFunnel({
               <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs sm:text-sm">
                 <summary className="flex cursor-pointer items-center justify-between font-bold text-brand-purple">
                   <span>
-                    Route &amp; Listed Inventory ({inventoryMetrics.totalItems} items •{" "}
-                    {inventoryMetrics.totalVolumeM3} m³)
+                    Route &amp; Listed Inventory ({inventoryMetrics.totalItems} item
+                    {inventoryMetrics.totalItems === 1 ? "" : "s"})
                   </span>
                   <ChevronDown className="h-4 w-4 text-slate-400" />
                 </summary>
@@ -2440,7 +2751,7 @@ export function QuoteFunnel({
                     <>
                       <CreditCard className="h-4 w-4" />
                       <span>
-                        Pre-Authorise {activeCalculation.depositPercent}% Booking Fee (
+                        Lock Slot with {activeCalculation.depositPercent}% Deposit Hold (
                         {formatGbp(activeCalculation.depositDueNow)})
                       </span>
                     </>
@@ -2459,14 +2770,32 @@ export function QuoteFunnel({
         email={email}
         phone={phone}
         testMode={testMode}
+        unlocking={unlockSaving}
         onChangeName={setFullName}
         onChangeEmail={setEmail}
         onChangePhone={setPhone}
-        onUnlock={() => {
-          setPricesUnlocked(true);
-          setUnlockModalOpen(false);
-        }}
+        onUnlock={handleUnlockPrices}
         onClose={() => setUnlockModalOpen(false)}
+      />
+
+      <VanFullDialog
+        open={vanFullDialogOpen}
+        currentVehicleLabel={activeCalculation.vehicleLabel}
+        nextVehicleLabel={nextExtraVanPreview.vehicleLabel}
+        extraVans={extraVans}
+        maxExtraVans={EXTRA_VAN_PRICING.maxExtraVans}
+        feePerExtraVanGbp={EXTRA_VAN_PRICING.feePerExtraVanGbp}
+        extraDistanceRatePerMile={EXTRA_VAN_PRICING.distanceRatePerMilePerExtraVan}
+        totalItems={inventoryMetrics.totalItems}
+        onAddExtraVan={handleAddExtraVan}
+        onAdjustItems={() => {
+          setDismissedOverloadAtVans(extraVans);
+          setVanFullDialogOpen(false);
+        }}
+        onRequestCustomQuote={() => {
+          setVanFullDialogOpen(false);
+          setInCircuitBreaker(true);
+        }}
       />
     </div>
   );

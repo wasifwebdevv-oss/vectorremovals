@@ -4,6 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Calculator, Loader2, PhoneCall, Route, X } from "lucide-react";
 import {
   ACCESS_LEVEL_OPTIONS,
+  EXTRA_VAN_PRICING,
+  PRICING_TIERS,
   type AccessLevelId,
   type PropertySizeId,
 } from "@/config/quotePricing";
@@ -15,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/FormControls";
 import {
   DISPATCH_VAN_OPTIONS,
+  deriveExtraVansFromDispatchOption,
   type DispatchVanOptionId,
 } from "@/components/admin/types";
 
@@ -120,13 +123,19 @@ export function ManualLeadDialog({
     return Number.isFinite(n) && n >= 0 ? n : 0;
   }, [distanceInput]);
 
+  const derivedExtraVans = useMemo(
+    () => deriveExtraVansFromDispatchOption(vanOption, moveType),
+    [vanOption, moveType]
+  );
+
   const liveCalc = useMemo(
     () =>
       calculateFunnelQuote({
-        fromPostcode: fromPostcode || "E11 1AA",
-        toPostcode: toPostcode || "SW1A 1AA",
+        fromPostcode: fromPostcode || "EH1 1AA",
+        toPostcode: toPostcode || "EH1 1AA",
         distanceMiles: numericMiles,
         propertySize: moveType,
+        extraVans: derivedExtraVans,
         pickupAccess,
         pickupLongCarry,
         dropoffAccess,
@@ -144,6 +153,7 @@ export function ManualLeadDialog({
       toPostcode,
       numericMiles,
       moveType,
+      derivedExtraVans,
       pickupAccess,
       pickupLongCarry,
       dropoffAccess,
@@ -251,14 +261,18 @@ export function ManualLeadDialog({
           moveDate: moveDate || "To be confirmed",
           preferredTime,
           moveType,
+          extraVans: derivedExtraVans,
           ...(vanOption !== "auto"
             ? {
                 vanSize: vanOption,
                 vehicleLabel:
-                  DISPATCH_VAN_OPTIONS.find((o) => o.id === vanOption)
-                    ?.vehicleLabel || undefined,
+                  derivedExtraVans > 0 && !isBespokeSize
+                    ? liveCalc.vehicleLabel
+                    : DISPATCH_VAN_OPTIONS.find((o) => o.id === vanOption)
+                        ?.vehicleLabel || undefined,
               }
             : {}),
+          helpers: liveCalc.helpersSlug,
           packageTier,
           dismantleCount,
           hasSpecialtyItems,
@@ -420,9 +434,18 @@ export function ManualLeadDialog({
               value={moveType}
               onChange={(e) => setMoveType(e.target.value as PropertySizeId)}
             >
-              <option value="studio-1bed">Studio / 1-Bed (£465 base)</option>
-              <option value="2bed">2-Bed Flat/House (£785 base)</option>
-              <option value="3bed">3-Bed House (£1,195 base)</option>
+              <option value="studio-1bed">
+                Studio / 1-Bed (£{PRICING_TIERS["studio-1bed"].baseRate} base •{" "}
+                {PRICING_TIERS["studio-1bed"].includedBulkyItems} bulky)
+              </option>
+              <option value="2bed">
+                2-Bed Flat/House (£{PRICING_TIERS["2bed"].baseRate} base •{" "}
+                {PRICING_TIERS["2bed"].includedBulkyItems} bulky)
+              </option>
+              <option value="3bed">
+                3-Bed House (£{PRICING_TIERS["3bed"].baseRate} base •{" "}
+                {PRICING_TIERS["3bed"].includedBulkyItems} bulky)
+              </option>
               <option value="4bed-plus">4+ Bed House (Manual Price)</option>
               <option value="commercial">Office / Commercial (Manual)</option>
             </Select>
@@ -549,6 +572,22 @@ export function ManualLeadDialog({
               </span>
             )}
           </div>
+
+          {liveCalc.extraVans > 0 && moveType !== "4bed-plus" && moveType !== "commercial" && (
+            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-900">
+              <span>
+                +{liveCalc.extraVans} Extra Van &amp; Mover (+£{liveCalc.extraVanFee})
+              </span>
+              <span>•</span>
+              <span>
+                +£
+                {(
+                  liveCalc.extraVans * EXTRA_VAN_PRICING.distanceRatePerMilePerExtraVan
+                ).toFixed(2)}
+                /mi after 15 mi
+              </span>
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-2 items-center">
             <button

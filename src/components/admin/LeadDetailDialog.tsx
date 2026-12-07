@@ -40,7 +40,9 @@ import {
 } from "@/config/inventoryCatalog";
 import {
   ACCESS_LEVEL_OPTIONS,
+  PRICING_TIERS,
   type AccessLevelId,
+  type PricingMode,
   type PropertySizeId,
 } from "@/config/quotePricing";
 import { calculateFunnelQuote, formatGbp } from "@/lib/quoteCalculator";
@@ -56,6 +58,7 @@ import {
   DISPATCH_VAN_OPTIONS,
   LOST_REASONS,
   PIPELINE_STATUSES,
+  deriveExtraVansFromDispatchOption,
   formatAccessLabel,
   formatEmailStatusLabel,
   formatPackageLabel,
@@ -417,6 +420,38 @@ export function LeadDetailDialog({
     return undefined;
   }, [inventoryMetrics.totalItems, inventoryMetrics.totalVolumeM3, inventoryModified, lead?.inventoryVolumeM3]);
 
+  const derivedExtraVans = useMemo(
+    () => deriveExtraVansFromDispatchOption(vanOption, moveType),
+    [vanOption, moveType]
+  );
+
+  const derivedPricingMode: PricingMode =
+    inventoryMetrics.totalItems > 0 && inventoryPricingCounts.bulkyItemCount <= 4
+      ? "manual"
+      : "fixed";
+
+  const activeNonBoxRooms = useMemo(() => {
+    const rooms = new Set<string>();
+    for (const entry of Object.values(inventory)) {
+      if (!entry || entry.qty <= 0) continue;
+      const cat = INVENTORY_CATALOG_BY_ID[entry.itemId];
+      if (cat && cat.roomId !== "boxes") {
+        rooms.add(cat.roomId);
+      }
+    }
+    return rooms.size;
+  }, [inventory]);
+
+  const derivedRoomCount = useMemo(() => {
+    const baseRooms =
+      moveType === "studio-1bed" || moveType === "2bed" || moveType === "3bed"
+        ? PRICING_TIERS[moveType].defaultRooms
+        : moveType === "4bed-plus"
+        ? 7
+        : 5;
+    return Math.max(baseRooms, activeNonBoxRooms);
+  }, [moveType, activeNonBoxRooms]);
+
   const liveCalc = useMemo(() => {
     const miles = Number(distanceInput);
     return calculateFunnelQuote({
@@ -424,6 +459,9 @@ export function LeadDetailDialog({
       toPostcode: toPostcode || "EH1",
       distanceMiles: Number.isFinite(miles) && miles >= 0 ? miles : 10,
       propertySize: moveType,
+      pricingMode: derivedPricingMode,
+      roomCount: derivedRoomCount,
+      extraVans: derivedExtraVans,
       bulkyItemCount: inventoryPricingCounts.bulkyItemCount,
       largeBoxCount: inventoryPricingCounts.largeBoxCount,
       mediumBoxCount: inventoryPricingCounts.mediumBoxCount,
@@ -447,6 +485,9 @@ export function LeadDetailDialog({
     fromPostcode,
     toPostcode,
     moveType,
+    derivedPricingMode,
+    derivedRoomCount,
+    derivedExtraVans,
     inventoryPricingCounts,
     fromFloor,
     pickupLongCarry,
@@ -670,7 +711,13 @@ export function LeadDetailDialog({
 
     if (manualVanOpt && manualVanOpt.vehicleLabel) {
       payload.vanSize = manualVanOpt.id;
-      payload.vehicleLabel = manualVanOpt.vehicleLabel;
+      payload.vehicleLabel =
+        derivedExtraVans > 0 &&
+        moveType !== "4bed-plus" &&
+        moveType !== "commercial"
+          ? liveCalc.vehicleLabel
+          : manualVanOpt.vehicleLabel;
+      payload.helpers = liveCalc.helpersSlug;
     } else if (
       prevManualOptId !== "auto" ||
       moveType !== lead.moveType ||
@@ -1199,6 +1246,41 @@ export function LeadDetailDialog({
             {/* TAB 1: JOB & PRICE EDITOR */}
             {activeTab === "overview" && (
               <div className="space-y-5">
+                {status === "PRICE_CHECKED" && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-amber-950">
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-xs sm:text-sm">
+                        Price Checked (Missed Lead) — Customer saw{" "}
+                        {savedPrice !== null ? formatGbp(savedPrice) : "instant prices"} on /quote
+                      </p>
+                      <p className="text-[11px] text-amber-900">
+                        They entered their contact details to unlock prices before finishing checkout — ideal for a quick WhatsApp or call follow-up.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={getCustomerWhatsAppUrl(
+                          phone || lead.phone,
+                          `Hi ${(fullName || lead.fullName).split(/\s+/)[0]}, saw you checked your move quote (${lead.referenceCode}) from ${fromPostcode || lead.fromPostcode} to ${toPostcode || lead.toPostcode}. Would you like us to hold that slot for you?`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-whatsapp px-3 py-1.5 text-xs font-bold text-white hover:bg-whatsapp-hover transition"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>WhatsApp Follow-Up</span>
+                      </a>
+                      <a
+                        href={`tel:${phone || lead.phone}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-brand-purple hover:bg-amber-100 transition"
+                      >
+                        <Phone className="h-3.5 w-3.5 text-brand-orange" />
+                        <span>Call</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+
                 {(vanStatus.isOverloaded || vanStatus.isNearFull) && (
                   <div
                     className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
@@ -1475,14 +1557,33 @@ export function LeadDetailDialog({
                               )
                             }
                           >
-                            <option value="standard">Standard Load &amp; Unload</option>
-                            <option value="plus">Fragile Plus Packing</option>
-                            <option value="premium">Full Packing + Boxes</option>
+                            <option value="standard">Standard Removal</option>
+                            {packageTier === "plus" && (
+                              <option value="plus">Fragile Plus (Legacy)</option>
+                            )}
+                            <option value="premium">Full Pack &amp; Move</option>
                           </Select>
                         </div>
                         <div>
                           <label className="mb-1 block font-semibold text-slate-600">
-                            Beds / Wardrobes to Dismantle (£35 each)
+                            Vans Going (+£200 / extra van)
+                          </label>
+                          <Select
+                            value={vanOption}
+                            onChange={(e) =>
+                              handleSelectVanOption(e.target.value as DispatchVanOptionId)
+                            }
+                          >
+                            {DISPATCH_VAN_OPTIONS.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-semibold text-slate-600">
+                            Dismantle Items (£35 each)
                           </label>
                           <Input
                             type="number"
@@ -1496,7 +1597,7 @@ export function LeadDetailDialog({
                             }
                           />
                         </div>
-                        <div className="flex items-end">
+                        <div className="flex items-end sm:col-span-3">
                           <button
                             type="button"
                             onClick={() => setActiveTab("inventory")}
@@ -1592,6 +1693,97 @@ export function LeadDetailDialog({
                           </p>
                         </div>
                       </div>
+
+                      {!liveCalc.isCircuitBreaker && (
+                        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600 space-y-1">
+                          <div className="flex justify-between">
+                            <span>
+                              {liveCalc.pricingMode === "manual" &&
+                              liveCalc.minimumFloorAdjustment > 0
+                                ? "Small Move Base (Min £250)"
+                                : `${PRICING_TIERS[liveCalc.effectiveTierId].label} Base`}
+                            </span>
+                            <span className="font-semibold text-slate-800">
+                              {formatGbp(
+                                liveCalc.pricingMode === "manual" &&
+                                  liveCalc.minimumFloorAdjustment > 0
+                                  ? liveCalc.step1Total
+                                  : liveCalc.baseRate
+                              )}
+                            </span>
+                          </div>
+                          {!(
+                            liveCalc.pricingMode === "manual" &&
+                            liveCalc.minimumFloorAdjustment > 0
+                          ) &&
+                            liveCalc.extraBulkyFee > 0 && (
+                              <div className="flex justify-between">
+                                <span>
+                                  {liveCalc.pricingMode === "manual"
+                                    ? `Large Items (${liveCalc.extraBulkyCount})`
+                                    : `Extra Large Items (${liveCalc.extraBulkyCount})`}
+                                </span>
+                                <span className="font-semibold text-slate-800">
+                                  {formatGbp(liveCalc.extraBulkyFee)}
+                                </span>
+                              </div>
+                            )}
+                          {!(
+                            liveCalc.pricingMode === "manual" &&
+                            liveCalc.minimumFloorAdjustment > 0
+                          ) &&
+                            liveCalc.boxesAndSmallFee > 0 && (
+                              <div className="flex justify-between">
+                                <span>Boxes &amp; Small Items</span>
+                                <span className="font-semibold text-slate-800">
+                                  {formatGbp(liveCalc.boxesAndSmallFee)}
+                                </span>
+                              </div>
+                            )}
+                          {liveCalc.extraVanFee > 0 && (
+                            <div className="flex justify-between text-emerald-800 font-semibold">
+                              <span>Extra Van &amp; Mover (×{liveCalc.extraVans})</span>
+                              <span>{formatGbp(liveCalc.extraVanFee)}</span>
+                            </div>
+                          )}
+                          {liveCalc.distanceFee > 0 && (
+                            <div className="flex justify-between">
+                              <span>Driving Distance ({distanceInput || 0} mi)</span>
+                              <span className="font-semibold text-slate-800">
+                                {formatGbp(liveCalc.distanceFee)}
+                              </span>
+                            </div>
+                          )}
+                          {liveCalc.accessSurchargesTotal > 0 && (
+                            <div className="flex justify-between">
+                              <span>Stairs &amp; Long Carry</span>
+                              <span className="font-semibold text-slate-800">
+                                {formatGbp(liveCalc.accessSurchargesTotal)}
+                              </span>
+                            </div>
+                          )}
+                          {liveCalc.extrasTotal > 0 && (
+                            <div className="flex justify-between">
+                              <span>Packing &amp; Dismantling</span>
+                              <span className="font-semibold text-slate-800">
+                                {formatGbp(liveCalc.extrasTotal)}
+                              </span>
+                            </div>
+                          )}
+                          {(liveCalc.regionalAdjustment > 0 ||
+                            liveCalc.peakAdjustment > 0) && (
+                            <div className="flex justify-between">
+                              <span>Region / Peak Uplift</span>
+                              <span className="font-semibold text-slate-800">
+                                +
+                                {formatGbp(
+                                  liveCalc.regionalAdjustment + liveCalc.peakAdjustment
+                                )}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {liveCalc.isCircuitBreaker && (
                         <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 flex items-start gap-2">

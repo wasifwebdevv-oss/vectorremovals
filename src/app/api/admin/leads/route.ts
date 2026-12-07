@@ -116,6 +116,8 @@ const manualLeadSchema = z.object({
     .default("2bed"),
   vanSize: z.string().trim().max(60).optional(),
   vehicleLabel: z.string().trim().max(120).nullable().optional(),
+  helpers: z.string().trim().max(60).optional(),
+  extraVans: z.number().int().min(0).max(3).optional().default(0),
   packageTier: z.enum(["standard", "premium"]).default("standard"),
   dismantleCount: z.number().int().min(0).max(15).optional().default(0),
   hasSpecialtyItems: z.boolean().optional().default(false),
@@ -190,8 +192,12 @@ export async function POST(request: Request) {
     dropoffPropertyType: propLabel,
     vanSize: data.vanSize || tier.vanSizeSlug,
     vehicleLabel: data.vehicleLabel || tier.vehicleLabel,
-    helpers: tier.helpersSlug,
+    helpers: data.helpers || tier.helpersSlug,
     needsPacking: data.packageTier === "premium",
+    specialInstructions:
+      data.extraVans > 0
+        ? `Extra Vans Added: +${data.extraVans} Luton van & mover`
+        : undefined,
     packageTier: data.packageTier,
     distanceMiles: data.distanceMiles ?? null,
     pickupLongCarry: data.pickupLongCarry,

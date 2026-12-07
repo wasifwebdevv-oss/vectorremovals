@@ -554,6 +554,7 @@ export function updateLocalQuoteLead(
     inventoryVolumeM3?: number | null;
     inventoryJson?: string | null;
     needsPacking?: boolean;
+    specialInstructions?: string | null;
     estimatedMinGbp?: number | null;
     estimatedMaxGbp?: number | null;
     distanceMiles?: number | null;
@@ -632,6 +633,9 @@ export function updateLocalQuoteLead(
       : {}),
     ...(updates.inventoryJson !== undefined ? { inventoryJson: updates.inventoryJson } : {}),
     ...(updates.needsPacking !== undefined ? { needsPacking: updates.needsPacking } : {}),
+    ...(updates.specialInstructions !== undefined
+      ? { specialInstructions: updates.specialInstructions }
+      : {}),
     ...(updates.estimatedMinGbp !== undefined
       ? { estimatedMinGbp: updates.estimatedMinGbp }
       : {}),
