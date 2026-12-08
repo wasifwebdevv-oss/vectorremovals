@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     template: `%s | ${BRAND.name}`,
   },
   description:
-    "Instant inventory-based fixed removal quotes across Central Belt Scotland, Greater London, and Nationwide UK. Luton 3.5t & 7.5t fleets, full packing, furniture dismantling, and £50,000 Goods in Transit cover.",
+    "Fixed-price UK house & flat removals from £275 across Central Belt Scotland, Greater London, and Nationwide UK. Honest usable Luton 3.5t & 7.5t fleets (15–30 m³), full packing, dismantling, and £50,000 Goods in Transit cover.",
   openGraph: {
     type: "website",
     locale: "en_GB",

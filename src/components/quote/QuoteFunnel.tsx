@@ -189,6 +189,14 @@ export function QuoteFunnel({
       setDropoffSubtypeId(mapped);
       if (paramType === "packing") setSelectedPackage("premium");
     }
+    const paramFrom = searchParams.get("from")?.trim();
+    if (paramFrom) {
+      setFromPostcode(paramFrom.toUpperCase());
+    }
+    const paramTo = searchParams.get("to")?.trim();
+    if (paramTo) {
+      setToPostcode(paramTo.toUpperCase());
+    }
     if (searchParams.get("test") === "1") {
       setTestMode(true);
     }
@@ -2013,7 +2021,7 @@ export function QuoteFunnel({
                       <Star key={n} className="h-4 w-4 fill-brand-orange text-brand-orange" />
                     ))}
                     <span className="ml-1.5 text-xs font-bold text-white">
-                      4.9 / 5 Rated UK Movers
+                      {BRAND.googleRating} / 5 Rated UK Movers
                     </span>
                   </div>
                   <p className="font-heading text-base font-bold leading-snug">

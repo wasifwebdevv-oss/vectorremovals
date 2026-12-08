@@ -21,7 +21,7 @@ export const BRAND = {
   registeredAddress: "Edinburgh, London & Nationwide UK",
 
   // Trust & Google Reviews
-  googleRating: "5.0",
+  googleRating: "4.9",
   googleReviewCount: 148,
   googleReviewUrl: "#reviews", // Replace with your Google Business Profile review URL
 

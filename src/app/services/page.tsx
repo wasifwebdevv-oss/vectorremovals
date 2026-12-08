@@ -8,7 +8,7 @@ import { VanGuideSection } from "@/components/sections/VanGuideSection";
 export const metadata: Metadata = {
   title: "UK Removals, Packing & Furniture Assembly Services",
   description:
-    "Fixed inventory-based house removals, studio & 1-bed Luton moves (from £465), full packing, £35/item dismantling, and nationwide UK dispatch backed by £50,000 Goods in Transit cover.",
+    "Fixed inventory-based house removals, studio & 1-bed Luton moves (from £275), full packing (+£250–£450), £35/item dismantling, and nationwide UK dispatch backed by £50,000 Goods in Transit cover.",
 };
 
 export default function ServicesPage() {
@@ -21,9 +21,9 @@ export default function ServicesPage() {
             Our UK Moving & Packing Services
           </h1>
           <p className="mt-4 max-w-2xl text-base sm:text-lg text-slate-200">
-            Every booking runs on Luton 3.5t or 7.5t fleets backed by £50,000
-            Goods in Transit insurance, protective blankets, and fixed pricing
-            calculated upfront from your inventory.
+            Every move runs on dedicated Luton 3.5t or 7.5t fleets (15–30+ m³
+            usable space) backed by £50,000 Goods in Transit insurance, quilted
+            blankets, and transparent fixed pricing from £275.
           </p>
         </div>
       </section>

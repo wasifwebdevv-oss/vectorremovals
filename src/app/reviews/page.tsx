@@ -6,7 +6,7 @@ import { CUSTOMER_REVIEWS } from "@/data/reviews";
 import { Badge, Card } from "@/components/ui/Card";
 
 export const metadata: Metadata = {
-  title: "Customer Reviews — Rated 5.0★ Across Scotland, London & UK",
+  title: "Customer Reviews — Rated 4.9★ Across Scotland, London & UK",
   description:
     "Read verified customer reviews from homeowners, flat movers, packing clients, and UK relocations.",
 };

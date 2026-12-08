@@ -5,53 +5,63 @@ export interface FaqItem {
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    question: "How does your instant fixed-price quote system work?",
+    question: "How does your fixed-price quote calculator work?",
     answer:
-      "Select your pickup and drop-off addresses, floor levels, and move date, then tick off your furniture and boxes in our room-by-room inventory calculator. The system calculates exact cubic volume (m³), assigns the right Luton 3.5t or 7.5t fleet and crew size, and gives you an instant fixed quote — with zero hidden stair or fuel surprises.",
+      "Enter your pickup and drop-off addresses, stair/lift access, and move date — our calculator works out exact UK road mileage automatically (with your first 15 miles included free). Next, adjust our pre-filled starter room inventory so we can track real usable van space in cubic metres (m³), save your quote details, and show clear side-by-side prices for Standard Removal and Full Pack & Move.",
   },
   {
-    question: "What areas qualify for instant online quotes vs. nationwide dispatch?",
+    question: "Why do you ask for my contact details before showing prices?",
     answer:
-      "Moves across Central Belt Scotland (EH, G, FK, KY postcodes) and East & Greater London (E, EC, WC, N, NW, SE, SW, W, IG, RM, DA, BR, CR, EN, HA, KT, SM, TW, UB, WD) receive instant fixed-price booking with our own in-house Luton fleet. Longer UK routes and postcodes outside these zones are routed seamlessly through our vetted Nationwide Partner Network with a fast fixed quote.",
+      "Your details are saved right before the Packages step so you never lose your room-by-room inventory or fixed price if you close the page or compare moving dates later. There is no spam, no shared call-centre lists, and zero obligation — you only enter a card if you choose to lock a moving slot.",
   },
   {
-    question: "How much is the booking deposit and how does the refundable hold work?",
+    question: "What areas qualify for instant online prices vs. bespoke UK quotes?",
     answer:
-      "Across both Central Belt Scotland and East & Greater London, you reserve your dedicated crew via a Stripe card pre-authorisation hold for Vecto's Agency Booking Fee (20% for 1-Bed, 18% for 2-Bed, 15% for 3-Bed) with the remaining 80%–85% paid directly to your Operating Partner on move day (£0 fee if released before dispatch confirmation).",
+      "Moves starting in Central Belt Scotland (EH, G, FK, KY postcodes) and East & Greater London (E, EC, WC, N, NW, SE, SW, W, IG, RM, BR, DA, CR, EN, HA, KT, SM, TW, UB, WD) receive instant fixed online prices for any UK destination distance. Moves starting outside those zones route seamlessly to our UK dispatch coordinator for a fast tailored fixed quote.",
   },
   {
-    question: "Are my belongings insured during the move?",
+    question: "Why are your van capacities 15 m³, 18 m³ and 30 m³ — and what happens if I have more items?",
     answer:
-      "Yes. Every move includes £50,000 Goods in Transit cover alongside Public Liability insurance as standard. Our crews wrap furniture in quilted transit blankets, fit mattress protectors, and secure loads with ratchet straps on every trip.",
+      "Rather than quoting empty shell box volume where furniture can't stack wall-to-wall, our calculator uses realistic usable loading space: 15 m³ (Studio / 1-Bed Luton 3.5t), 18 m³ (2-Bed Luton / Maxi), and 30 m³ (3-Bed 2× Lutons or 7.5t lorry). If your item list fills the van, our quote builder pops up a clear option to add an extra Luton van and extra mover for a flat +£200 (+15 m³ usable space, +£0.90/mile after 15 miles) while keeping your property size tier unchanged.",
   },
   {
-    question: "What fleet sizes do you use and what if I'm unsure of capacity?",
+    question: "How much is the refundable deposit hold and when do I pay the rest?",
     answer:
-      "Rather than cramping a home into small short-wheelbase vans, our core fleet runs Luton 3.5t box vans with tail lifts (up to 18 m³), Maxi/extended Luton setups (up to 25 m³), and 2-Luton or 7.5t lorry dispatches (up to 35 m³) with 2 to 3 uniformed movers. Just add your items honestly in Step 2 and our calculator selects the right capacity automatically — or book a bespoke video survey for 4+ bed homes.",
+      "To lock your moving crew and date, you place a refundable Stripe card pre-authorisation hold (20% for 1-Bed, 18% for 2-Bed, 15% for 3-Bed). No money is permanently taken if we cannot confirm your slot, and the remaining 80%–85% balance is paid directly on moving day.",
   },
   {
-    question: "Can your crew handle full packing, boxes, and dismantling?",
+    question: "What if there are stairs or no lift at either property?",
     answer:
-      "Yes. Choose our Essential Self-Pack tier (or add Full Packing & Materials during Step 3: +£250 for 1-Bed, +£350 for 2-Bed, +£450 for 3-Bed) and we supply double-walled boxes, tape, and bubble wrap and pack everything safely. You can also add Furniture Dismantling & Reassembly at £35 per item (up to 15 beds, wardrobes, or tables).",
+      "Unlike hourly man-and-van operators where slow stair carries drive up the clock, our quote builder prices stair access upfront at a fixed flat rate: £0 for ground floor or a working lift, £60–£90 for 1st–2nd floor stairs, and £120–£180 for 3rd+ floor walk-ups — so you never pay an hourly stair meter on the day.",
   },
   {
-    question: "Can you move specialist heavy items or large 4+ bed properties?",
+    question: "Is my van shared with other customers' moves?",
     answer:
-      "Yes. Uprights, grand pianos, safes, marble tables over 100kg, full lofts/garages, and 4+ bedroom houses or commercial offices trigger a fast Bespoke Survey route in our quote funnel so a senior coordinator verifies access, specialist skates, and lorry allocation before quoting a guaranteed price.",
+      "Never. Every Vectoremovals booking includes a dedicated local crew and dedicated vehicle allocation strictly for your home from collection to delivery — no multi-drop part-load sharing or depot delays.",
   },
   {
-    question: "Do you offer self-storage or long-term containerised storage?",
+    question: "Are my furniture and boxes insured in transit?",
     answer:
-      "No — Vectoremovals specialises purely in direct door-to-door removals, packing, dismantling, and pre-move furniture clearance. Because we don't run warehouse storage contracts, 100% of our crews and Luton fleet are dedicated to moving you straight from A to B in a single trip.",
+      "Yes. Every move carries £50,000 Goods in Transit cover alongside Public Liability insurance as standard. Our uniformed movers bring quilted transit blankets, mattress covers, and ratchet straps on every vehicle.",
   },
   {
-    question: "How do weekend, end-of-month, and short-notice rates work?",
+    question: "Can your team pack my home and dismantle beds or wardrobes?",
     answer:
-      "To keep weekday prices super competitive, high-demand Fridays, Saturdays, Sundays, and last-day-of-month slots carry a transparent 1.15x peak rate, and short-notice moves within 2–6 days carry a 1.20x urgency rate. Crucially, multipliers are never stacked — only the single higher adjustment (capped at 1.20x) ever applies.",
+      "Yes. Once you unlock your Packages step, you can choose Standard Removal or upgrade to Full Pack & Move (+£250 for 1-Bed, +£350 for 2-Bed, +£450 for 3-Bed), which includes all double-walled boxes, bubble wrap, kraft paper, tape, and packing crew. You can also add Furniture Dismantling & Reassembly at a flat £35 per item (up to 15 beds, wardrobes, or tables).",
   },
   {
-    question: "Do you also clear unwanted furniture before moving day?",
+    question: "How do weekend, month-end, and short-notice dates affect pricing?",
     answer:
-      "Yes. In Step 3 of the quote builder, you can tick our Pre-Move Furniture Clearance add-on (powered with our sister clearance team) to remove old sofas, mattresses, or unwanted white goods before your moving crew arrives.",
+      "Standard midweek rates apply Monday to Thursday when booked 7+ days ahead. High-demand Fridays, weekends, and end-of-month dates carry a modest +15% peak adjustment, and short-notice moves 2–6 days away carry a +20% urgent crew allocation rate. Crucially, these adjustments never stack on top of each other — only the single higher rate ever applies. Moves within 48 hours go to a fast manual availability check first.",
+  },
+  {
+    question: "Can you move pianos, safes, or 4+ bedroom houses?",
+    answer:
+      "Yes. Properties with 4+ bedrooms, offices, full lofts/garages, or items over 100kg (upright/grand pianos, safes, marble tables) route directly to our bespoke coordinator workflow — typically confirmed via a quick 2-minute WhatsApp video walkthrough so the right lorry, skates, and crew size turn up.",
+  },
+  {
+    question: "Do you offer storage or unwanted furniture clearance?",
+    answer:
+      "We focus 100% on direct door-to-door moves rather than long-term warehouse storage so every crew stays focused on moving you cleanly from A to B. However, you can tick Pre-Move Furniture Clearance (£0 added on checkout) in the Packages step if you'd like old sofas, beds, or appliances cleared before moving day.",
   },
 ];

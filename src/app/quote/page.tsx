@@ -31,8 +31,9 @@ export default async function QuotePage({
             Get Your Instant UK Moving Quote
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-200">
-            Tell us your route and items in under 60 seconds for a fixed price
-            with a refundable 15%–20% card hold.
+            Enter your route, adjust your pre-filled room inventory, save your
+            details, and reveal fixed Standard &amp; Full Pack prices — with a
+            refundable 15%–20% card hold only if you choose to book.
           </p>
         </div>
       </section>

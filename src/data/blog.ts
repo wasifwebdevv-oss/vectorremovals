@@ -15,22 +15,22 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "Preparation",
     title: "The Ultimate UK Moving House Checklist (4 Weeks to Moving Day)",
     excerpt:
-      "A step-by-step timeline covering council tax, Royal Mail redirection, parking permits, and inventory prep so moving day runs smoothly.",
+      "A practical UK timeline covering council tax, Royal Mail redirection, parking bays, and honest room-by-room inventory planning.",
     readTime: "5 min read",
     publishedAt: "November 2026",
     image: "/images/service-home.jpg",
     sections: [
       {
-        heading: "4 Weeks Before: Declutter & Count Your True Inventory",
-        body: "Before packing a single box, walk room by room and clear unwanted furniture first — our Pre-Move Clearance add-on makes clearing old sofas or mattresses simple. Once you know what is coming, enter every room into our online inventory calculator to see whether your move fits a single Luton 3.5t (18 m³) or requires a 25 m³–35 m³ setup.",
+        heading: "4 Weeks Before: Declutter & Check Your True Inventory",
+        body: "Before packing a single box, walk room by room and decide what isn't coming — our Pre-Move Clearance check in the quote builder lets you request removal of old sofas or mattresses separately. Next, review your pre-filled room list in our inventory step to see in real time whether your load fits a 15 m³ Luton 3.5t van (1-Bed), 18 m³ Maxi setup (2-Bed), or needs an extra +£200 Luton van.",
       },
       {
-        heading: "2 Weeks Before: Utilities, Council Tax & Parking Permits",
-        body: "Set up Royal Mail Mail Redirection at least 10 working days before moving. Notify your broadband provider, council, and DVLA, and check whether temporary parking bay suspensions or concierge lift slots are needed outside either address.",
+        heading: "2 Weeks Before: Utilities, Council Tax & Parking Access",
+        body: "Set up Royal Mail Mail Redirection at least 10 working days before completion day. Notify your broadband provider, council, and DVLA, and check whether temporary council parking suspensions or concierge lift slots are needed outside either property (or tick long-carry >30m upfront if parking is tight).",
       },
       {
         heading: "48 Hours Before: Pack an Essentials Overnight Box",
-        body: "Keep kettle, mugs, chargers, basic tools, medications, bedding, and spare clothes in one clearly labelled 'OPEN FIRST' carton — or travel with it in your car so essentials are within reach on night one.",
+        body: "Keep kettle, mugs, phone chargers, basic tools, medications, bedding, and spare clothes in one clearly labelled 'OPEN FIRST' carton — or travel with it in your car so night one feels effortless.",
       },
     ],
   },
@@ -39,66 +39,66 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "Packing Guides",
     title: "How to Pack Fragile Glassware, Mirrors & Electronics Properly",
     excerpt:
-      "Learn why double-walled cartons, vertical plate stacking, and kraft paper cushioning prevent transit breakages — or when to book Full Packing.",
+      "Why double-walled cartons, vertical plate stacking, and kraft paper cushioning prevent transit breakages — or when to pick Full Pack & Move.",
     readTime: "4 min read",
     publishedAt: "October 2026",
     image: "/images/service-packing.jpg",
     sections: [
       {
         heading: "Never Pack Plates Flat",
-        body: "Stacking dinner plates horizontally transfers every road bump straight onto the bottom plate. Wrap each plate in packing paper and stand them vertically on edge inside a double-walled carton with crumpled paper padding top and bottom.",
+        body: "Stacking dinner plates horizontally transfers every road bump straight onto the bottom plate. Wrap each plate individually in clean packing paper and stand them vertically on edge inside a double-walled carton with crumpled paper cushioning top and bottom.",
       },
       {
         heading: "Box Weight Rules Everything",
-        body: "Heavy items (books, jars, vinyl) belong in small boxes; lighter bulky items (duvets, cushions, coats) belong in large boxes. Overloaded large cartons risk splitting on stairways.",
+        body: "Heavy items (books, jars, vinyl) belong in small cartons; lighter bulky items (duvets, cushions, coats) belong in large boxes. Overloaded large cartons risk splitting on tenement or apartment stairways.",
       },
       {
-        heading: "Or Upgrade to Full Packing & Materials",
-        body: "In Step 3 of our quote builder you can add Full Packing & Materials (+£250 for 1-Bed, +£350 for 2-Bed, +£450 for 3-Bed) and let our uniformed crew supply the cartons, wrap fragile items, and handle every room before loading.",
+        heading: "Or Upgrade to Full Pack & Move",
+        body: "Once you reach the Packages step of our quote builder, you can compare Standard Removal against Full Pack & Move (+£250 for 1-Bed, +£350 for 2-Bed, +£450 for 3-Bed) and let our trained crew bring the cartons, wrap fragile pieces, and pack your home safely.",
       },
     ],
   },
   {
     slug: "how-to-choose-the-right-van-size",
     category: "Fleet & Capacity",
-    title: "Luton 3.5t vs Maxi Load vs 7.5t Lorry: Matching Van Capacity to Your Home",
+    title: "15 m³ Luton vs 18 m³ Maxi vs 30 m³ Lorry: Matching Real Space to Your Home",
     excerpt:
-      "Avoid paying for wasted space or risking an overloaded van. See how cubic metres (18 m³ to 35+ m³) map cleanly to 1, 2, and 3-bedroom homes.",
+      "Why real usable loading space matters more than empty brochure dimensions — and how our live fill bar prevents moving-day surprises.",
     readTime: "4 min read",
     publishedAt: "October 2026",
     image: "/images/hero-movers.jpg",
     sections: [
       {
-        heading: "Luton 3.5t Box Van (Up to 18 m³ — Ideal for Studio & 1-Bed)",
-        body: "Our baseline Studio & 1-Bed tier starts from £465 with 2 movers and a square-bodied Luton 3.5t tail-lift van. Its straight internal walls stack safely right up to 18 m³, fitting typical 1-bed furniture plus appliances in one trip.",
+        heading: "Luton 3.5t Box Van (15 m³ Usable — Studio & 1-Bed From £275)",
+        body: "An empty Luton body holds more air than furniture can safely stack around awkward legs, arches, and fragile mirrors. We size Studio & 1-Bed moves at a realistic 15 m³ usable capacity (from £275 with 2 movers and 5 large items included), so typical 1-bed furniture and boxes fit securely in a single trip.",
       },
       {
-        heading: "Maxi / Extended Luton (Up to 25 m³) & 2-Luton / 7.5t Lorry (Up to 35 m³)",
-        body: "Most 2-bedroom homes sit cleanly around 18–25 m³ (from £785 with 2–3 crew), while fuller 3-bedroom houses step into our 35 m³ two-Luton or 7.5t lorry allocation (from £1,195 with 3 crew). Anything larger triggers a bespoke survey so capacity is never guessed.",
+        heading: "Luton / Maxi (18 m³ Usable, From £375) & Dual Luton / 7.5t Lorry (30 m³, From £500)",
+        body: "Typical 2-bedroom homes sit cleanly within 18 m³ usable capacity (from £375 with 2–3 crew and 7 large items included), while 3-bedroom houses step up to 30 m³ across 2 Luton vans or a 7.5t lorry (from £500 with 3 crew and 9 large items included). Larger 4+ bedroom moves route to a quick coordinator survey.",
       },
       {
-        heading: "Let the Inventory Calculator Size Your Fleet Automatically",
-        body: "Simply tick off sofas, beds, wardrobes, white goods, and estimated boxes in Step 2 of our quote builder — our engine calculates your exact cubic volume and allocates the right fleet capacity automatically.",
+        heading: "Need More Room? Add an Extra Luton Van for +£200",
+        body: "If your room-by-room inventory fills your initial van, the calculator alerts you cleanly before you book — letting you add an Extra Luton Van & Extra Mover for +£200 (+15 m³ usable space and +£0.90/mile after 15 miles) without jumping up a whole property tier.",
       },
     ],
   },
   {
     slug: "how-fixed-uk-removal-pricing-works",
     category: "Pricing & Booking",
-    title: "Fixed Inventory Quotes vs Hourly Rates: How Transparent UK Pricing Works",
+    title: "Fixed Inventory Quotes vs Hourly Rates: How Honest UK Removal Pricing Works",
     excerpt:
-      "Understand why volume, stair access, and refundable 15%–20% card pre-authorisations beat vague hourly estimates on moving day.",
+      "Why upfront road mileage (first 15 miles free), fixed stair fees, and a 15%–20% refundable hold beat unpredictable hourly van clocks.",
     readTime: "3 min read",
     publishedAt: "September 2026",
     image: "/images/hero-movers.jpg",
     sections: [
       {
-        heading: "Why Fixed Volume Quotes Beat Open-Ended Hourly Clocks",
-        body: "Hourly van rates leave you watching the clock through traffic lights and tight staircases. Because Vectoremovals prices upfront from your postcode route, floor access, and room-by-room inventory, your move price stays locked before moving day arrives.",
+        heading: "Why Fixed Quotes Beat Open-Ended Hourly Clocks",
+        body: "Cheap hourly van ads often turn expensive once motorway roadworks, tight doorways, or 2nd-floor stairs double the loading time. Because Vectoremovals calculates exact UK postcode mileage (first 15 miles free), stair levels, and room inventory upfront, your total quote stays locked before moving day arrives.",
       },
       {
-        heading: "Zero Double Penalties & Fair Refundable Holds",
-        body: "Fridays, Saturdays, and month-end dates carry a clear 1.15x peak factor and short-notice moves within 2–6 days carry a 1.20x rate — never stacked together. Better still, reserving your slot only places a 15%–20% refundable card pre-authorisation hold via Stripe, with £0 charged if a crew cannot be confirmed.",
+        heading: "Single-Rate Peak Dates & Refundable Card Holds",
+        body: "Midweek dates booked 7+ days ahead always enjoy our standard base rates. Busy Friday/weekend/month-end slots carry a +15% peak adjustment and short-notice moves within 2–6 days carry +20% — never stacked together. Reserving your slot places only a 15%–20% refundable card pre-authorisation hold via Stripe, with the rest paid on move day.",
       },
     ],
   },

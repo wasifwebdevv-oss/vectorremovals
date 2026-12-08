@@ -1,25 +1,25 @@
-import { CalendarCheck, PoundSterling, ShieldCheck, Users } from "lucide-react";
+import { CalendarCheck, Gauge, PoundSterling, ShieldCheck } from "lucide-react";
 
 const PILLARS = [
   {
     icon: ShieldCheck,
-    title: "£50,000 Transit Insurance",
-    desc: "Goods in Transit & Public Liability cover included as standard",
+    title: "£50,000 Transit Cover Included",
+    desc: "Goods in Transit & Public Liability protection on every move",
   },
   {
     icon: PoundSterling,
-    title: "Instant Fixed Inventory Pricing",
-    desc: "Calculated from rooms & stairs — 15%–20% refundable Stripe hold",
+    title: "Fixed Price — No Stair Meter",
+    desc: "Stairs & first 15 driving miles priced transparently upfront",
+  },
+  {
+    icon: Gauge,
+    title: "Live Usable Van Space Check",
+    desc: "Real 15 / 18 / 30 m³ fit tracking + £200 extra van option",
   },
   {
     icon: CalendarCheck,
-    title: "Available 7 Days a Week",
-    desc: "Morning & afternoon slots across Scotland, London & UK routes",
-  },
-  {
-    icon: Users,
-    title: "Uniformed Crew & Tail-Lift Fleet",
-    desc: "Luton 3.5t & 7.5t trucks stocked with blankets, straps & tools",
+    title: "15%–20% Refundable Card Hold",
+    desc: "Lock your dedicated crew today — balance paid on move day",
   },
 ];
 

@@ -11,7 +11,7 @@ export function buildMovingCompanyJsonLd() {
     logo: `${BRAND.siteUrl}/brand/logo-light.png`,
     image: `${BRAND.siteUrl}/images/hero-movers.jpg`,
     description:
-      "Instant inventory-based fixed removal quotes across Central Belt Scotland, Greater London, and Nationwide UK. Luton 3.5t & 7.5t fleets, full packing, dismantling, and £50,000 Goods in Transit cover.",
+      "Fixed-price UK house & flat removals from £275 across Central Belt Scotland, Greater London, and Nationwide UK. Usable Luton 3.5t & 7.5t fleets (15–30 m³), full packing, dismantling, and £50,000 Goods in Transit cover.",
     telephone: BRAND.phoneDisplay,
     email: BRAND.email,
     areaServed: {

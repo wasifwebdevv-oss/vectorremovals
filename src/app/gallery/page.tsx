@@ -14,7 +14,7 @@ const GALLERY_ITEMS = [
     image: "/images/hero-movers.jpg",
     title: "Luton 3.5t & 7.5t Fleet Dispatch",
     caption:
-      "Clean, high-capacity Luton tail-lift vans (18 m³ to 35 m³) loading neatly across UK residential streets.",
+      "Clean, high-capacity Luton tail-lift vans (15 m³ to 30 m³ usable loading space) loading neatly across UK residential streets.",
   },
   {
     image: "/images/service-home.jpg",

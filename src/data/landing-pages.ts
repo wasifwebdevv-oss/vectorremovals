@@ -4,7 +4,7 @@ export interface LandingPageConfig {
   headline: string;
   subheadline: string;
   defaultMoveType: "studio-1bed" | "2bed" | "3bed" | "packing" | "commercial";
-  defaultVanSize: "luton-18" | "maxi-25" | "lorry-35";
+  defaultVanSize: "luton-15" | "maxi-18" | "lorry-30";
   highlights: string[];
   trustPoints: { title: string; desc: string }[];
 }
@@ -15,27 +15,27 @@ export const LANDING_PAGES: LandingPageConfig[] = [
     badge: "UK House Removals Specialists",
     headline: "Fixed-Price UK House Removals — Instant Online Quotes",
     subheadline:
-      "Luton 3.5t & 7.5t fleets, 2–3 uniformed movers, dismantling & full packing across Central Belt Scotland, Greater London, and Nationwide UK. £50,000 Goods in Transit cover.",
+      "Luton 3.5t & 7.5t fleets (15–30 m³ usable space), 2–3 uniformed movers, dismantling & full packing across Central Belt Scotland, Greater London, and Nationwide UK. £50,000 Goods in Transit cover.",
     defaultMoveType: "2bed",
-    defaultVanSize: "maxi-25",
+    defaultVanSize: "maxi-18",
     highlights: [
       "£50,000 Goods in Transit & Public Liability Insured",
-      "Instant Inventory Pricing — Floor & Stair Access Included",
+      "First 15 Driving Miles Free • Auto UK Postcode Mileage",
       "Optional Full Packing (+£250–£450) & Dismantling (£35/item)",
       "15%–20% Refundable Card Hold — Balance Paid on Move Day",
     ],
     trustPoints: [
       {
-        title: "Dedicated Luton & 7.5t Fleet",
-        desc: "Up to 18 m³, 25 m³, and 35 m³ square-bodied tail-lift capacities with quilted blankets & straps.",
+        title: "Honest Usable Van Capacity",
+        desc: "Sized to 15 m³, 18 m³, and 30 m³ real usable space — with +£200 one-click extra Luton van expansion if needed.",
       },
       {
         title: "Instant Scotland & London Dispatch",
-        desc: "Real-time fixed booking across EH, G, FK, KY and Greater London postcodes — plus Nationwide Partner Dispatch.",
+        desc: "Fixed online quotes across EH, G, FK, KY and Greater London postcodes — plus dedicated Nationwide UK transport.",
       },
       {
-        title: "Zero Double-Penalty Surcharges",
-        desc: "Clear 1.15x peak and 1.20x short-notice rates that never stack together, locked transparently upfront.",
+        title: "Single-Rate Honest Scheduling",
+        desc: "Midweek base rates Mon–Thu; transparent weekend or short-notice rates that never stack on top of each other.",
       },
     ],
   },
@@ -44,27 +44,27 @@ export const LANDING_PAGES: LandingPageConfig[] = [
     badge: "Studio & 1-Bed Luton Removals",
     headline: "Studio & 1-Bed Removals From £275 — 2 Movers & Luton 3.5t Van",
     subheadline:
-      "Everything you need for a smooth flat move: two trained movers, an 18 m³ Luton tail-lift van, 5 bulky items included, and £0 room service fees.",
+      "Two uniformed movers, a 15 m³ usable tail-lift Luton van, 5 large furniture items included, and your first 15 driving miles free — at one fixed price.",
     defaultMoveType: "studio-1bed",
-    defaultVanSize: "luton-18",
+    defaultVanSize: "luton-15",
     highlights: [
-      "From £275 (5 bulky items included) or Manual Builder (£250 floor)",
+      "From £275 Fixed Tier (5 large furniture items included)",
       "Fixed Stair Fee — No Hourly Stair Meter",
       "Dedicated Local Crew — No Multi-Drop Part-Load Sharing",
       "Optional Dismantling (£35/item) & Full Packing (+£250)",
     ],
     trustPoints: [
       {
-        title: "Full Luton Capacity (Never Cramped)",
-        desc: "No risking two trips in small vans — clean 18 m³ box bodies handle studio & 1-bed flats smoothly.",
+        title: "Proper Luton Capacity (No Double Trips)",
+        desc: "15 m³ usable square-bodied tail-lift space keeps your studio or 1-bed move to one smooth loading run.",
       },
       {
-        title: "Instant Fixed Inventory Total",
-        desc: "Pick your room items online in 2 minutes and lock a guaranteed price before move day.",
+        title: "Live Van Fill Tracker",
+        desc: "Adjust your pre-filled flat inventory online and see exact van capacity before saving your fixed quote.",
       },
       {
         title: "7 Days a Week Availability",
-        desc: "Morning and afternoon slots across Central Belt Scotland, London, and UK-wide partner routes.",
+        desc: "Morning and afternoon arrival windows across Central Belt Scotland, Greater London, and UK-wide routes.",
       },
     ],
   },
@@ -73,27 +73,27 @@ export const LANDING_PAGES: LandingPageConfig[] = [
     badge: "Full Packing, Dismantling & Removals",
     headline: "Complete Pack & Move Service — From Cartons to Bed Reassembly",
     subheadline:
-      "Leave the boxes, bubble wrap, and Allen keys to us. Add Full Packing & Materials (+£250–£450) and £35/item furniture dismantling straight inside our quote builder.",
+      "Leave the boxes, bubble wrap, and Allen keys to us. Compare Standard Removal side-by-side with Full Pack & Move (+£250–£450) and £35/item furniture dismantling inside our quote builder.",
     defaultMoveType: "packing",
-    defaultVanSize: "maxi-25",
+    defaultVanSize: "maxi-18",
     highlights: [
       "Double-Walled Cartons, Tape & Fragile Wrapping Included",
       "Bed & Wardrobe Dismantling / Reassembly (£35/item)",
-      "Pre-Move Furniture Clearance Add-On Available",
+      "Pre-Move Furniture Clearance Request Available (£0 Today)",
       "Backed by £50,000 Goods in Transit Insurance",
     ],
     trustPoints: [
       {
-        title: "Flat Tiered Packing Pricing",
-        desc: "+£250 (Studio/1-Bed), +£350 (2-Bed), or +£450 (3-Bed) including heavy-duty boxes & materials.",
+        title: "Clear Tiered Packing Pricing",
+        desc: "+£250 (Studio/1-Bed), +£350 (2-Bed), or +£450 (3-Bed) including heavy-duty boxes, kraft paper & tape.",
       },
       {
         title: "Safe Kitchen & Glassware Care",
-        desc: "Packed upright using multi-layer cushioning to keep glassware, mirrors, and electronics safe.",
+        desc: "Packed upright using multi-layer cushioning to keep glassware, mirrors, and electronics protected.",
       },
       {
         title: "Hardware Bagged & Labelled",
-        desc: "Every bed bolt, bracket, and shelf pin is bagged by room so reassembly is spotless.",
+        desc: "Every bed bolt, bracket, and shelf pin is bagged by room so reassembly at your new home is spotless.",
       },
     ],
   },

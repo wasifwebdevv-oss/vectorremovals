@@ -70,8 +70,9 @@ export default function AboutPage() {
                 Luton 3.5t & 7.5t Fleet
               </h3>
               <p className="mt-1.5 text-sm text-slate-600">
-                18 m³, 25 m³, and 35 m³ box-body tail-lift capacities stocked
-                with quilted blankets, mattress bags & ratchet straps.
+                15 m³, 18 m³, and 30 m³ usable box-body tail-lift capacities
+                (expandable by +15 m³ per extra Luton van) stocked with quilted
+                blankets, mattress bags &amp; ratchet straps.
               </p>
             </Card>
             <Card className="card-interactive p-6 bg-brand-slate">
