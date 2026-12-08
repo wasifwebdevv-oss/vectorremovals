@@ -768,7 +768,7 @@ export function InventoryPickerStep({
           onClick={onContinue}
         >
           <span>
-            {isCircuitBreaker ? "Request Custom Quote" : "Get Instant Prices"}
+            {isCircuitBreaker ? "Request Custom Quote" : "Continue to Your Details"}
           </span>
           <ArrowRight className="h-4 w-4" />
         </Button>

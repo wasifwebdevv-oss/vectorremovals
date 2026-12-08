@@ -67,10 +67,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/FormControls";
 import { InventoryPickerStep } from "@/components/quote/InventoryPickerStep";
-import {
-  PriceUnlockDialog,
-  VanFullDialog,
-} from "@/components/quote/InventoryDialogs";
+import { VanFullDialog } from "@/components/quote/InventoryDialogs";
 
 export interface QuoteFunnelProps {
   defaultMoveType?: string;
@@ -82,8 +79,9 @@ export interface QuoteFunnelProps {
 const STEPS = [
   { num: 1, label: "Route & Property" },
   { num: 2, label: "Inventory" },
-  { num: 3, label: "Packages" },
-  { num: 4, label: "Checkout" },
+  { num: 3, label: "Your Details" },
+  { num: 4, label: "Packages" },
+  { num: 5, label: "Checkout" },
 ] as const;
 
 function mapInitialSubtype(typeParam: string | null): string {
@@ -158,9 +156,7 @@ export function QuoteFunnel({
     null
   );
 
-  // Step 3: Package Comparison, Lead-Capture Modal & Circuit Breakers
-  const [pricesUnlocked, setPricesUnlocked] = useState(false);
-  const [unlockModalOpen, setUnlockModalOpen] = useState(false);
+  // Step 3 & Step 4: Lead Capture Before Pricing, Package Comparison & Circuit Breakers
   const [unlockSaving, setUnlockSaving] = useState(false);
   const [capturedLeadId, setCapturedLeadId] = useState<string | null>(null);
   const [selectedPackage, setSelectedPackage] = useState<PackageTierId>(
@@ -593,8 +589,6 @@ export function QuoteFunnel({
     setDismissedOverloadAtVans(null);
     setVanFullDialogOpen(false);
 
-    setPricesUnlocked(true);
-    setUnlockModalOpen(false);
     setSelectedPackage("standard");
     setDismantleCount(1);
     setHasManualHeavyItems(false);
@@ -825,25 +819,16 @@ export function QuoteFunnel({
     }
 
     setStep(3);
-    if (!pricesUnlocked && !testMode) {
-      setUnlockModalOpen(true);
-    }
   }
-
-  const effectivePricesUnlocked = pricesUnlocked || testMode;
 
   function handleSelectPackage(pkg: PackageTierId) {
     setStepError("");
-    if (!effectivePricesUnlocked) {
-      setUnlockModalOpen(true);
-      return;
-    }
     setSelectedPackage(pkg);
     if (!testMode && activeCalculation.isCircuitBreaker) {
       setInCircuitBreaker(true);
       return;
     }
-    setStep(4);
+    setStep(5);
   }
 
   function handleGoToStep(targetStep: number) {
@@ -852,76 +837,108 @@ export function QuoteFunnel({
     setStep(targetStep);
   }
 
-  async function handleUnlockPrices() {
+  async function handleStep3DetailsContinue(e: React.FormEvent) {
+    e.preventDefault();
     if (unlockSaving) return;
+    setStepError("");
+
+    const resolvedName = fullName.trim() || (testMode ? "Alex Tester" : "");
+    const resolvedEmail = email.trim() || (testMode ? "alex@example.co.uk" : "");
+    const resolvedPhone = phone.trim() || (testMode ? "07700 900555" : "");
+
+    if (testMode) {
+      if (!fullName.trim()) setFullName(resolvedName);
+      if (!email.trim()) setEmail(resolvedEmail);
+      if (!phone.trim()) setPhone(resolvedPhone);
+    }
+
+    if (resolvedName.length < 2) {
+      setStepError("Please enter your full name.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail)) {
+      setStepError("Please enter a valid email address.");
+      return;
+    }
+    if (resolvedPhone.length < 7 || resolvedPhone.length > 30) {
+      setStepError("Please enter a valid UK phone number.");
+      return;
+    }
+
     setUnlockSaving(true);
     try {
-      const resolvedName = fullName.trim() || (testMode ? "Alex Tester" : "");
-      const resolvedEmail = email.trim() || (testMode ? "alex@example.co.uk" : "");
-      const resolvedPhone = phone.trim() || (testMode ? "07700 900555" : "");
-
-      if (resolvedName && resolvedEmail && resolvedPhone) {
-        const res = await fetch("/api/quotes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            isPriceUnlockLead: true,
-            isCustomQuote: false,
-            existingLeadId: capturedLeadId || undefined,
-            fullName: resolvedName,
-            email: resolvedEmail,
-            phone: resolvedPhone,
-            fromAddress: fromAddress.trim() || "To be confirmed",
-            toAddress: toAddress.trim() || "To be confirmed",
-            fromPostcode: normalizeUkPostcode(fromPostcode || "EH1 1AA"),
-            toPostcode: normalizeUkPostcode(toPostcode || "G1 1AX"),
-            fromFloor: pickupAccess,
-            fromLift: pickupLongCarry ? "long-carry" : "standard",
-            toFloor: dropoffAccess,
-            toLift: dropoffLongCarry ? "long-carry" : "standard",
-            moveDate: moveDate || "Flexible / TBC",
-            preferredTime,
-            moveType: propertySize,
-            pickupPropertyType: pickupSubtype?.label || "2 Bed House",
-            dropoffPropertyType: dropoffSubtype?.label || "2 Bed House",
-            vanSize: activeCalculation.vanSizeSlug,
-            vehicleLabel: activeCalculation.vehicleLabel,
-            helpers: activeCalculation.helpersSlug,
-            needsPacking: selectedPackage === "premium",
-            needsStorage: false,
-            packageTier: selectedPackage,
-            inventoryItemCount: inventoryMetrics.totalItems,
-            inventoryVolumeM3: inventoryMetrics.totalVolumeM3,
-            inventoryJson: JSON.stringify(inventoryMetrics.roomGroups),
-            largeItems: inventorySummaryText || undefined,
-            pricingMode,
-            roomCount,
-            extraVans,
-            bulkyItemCount: inventoryPricingCounts.bulkyItemCount,
-            largeBoxCount: inventoryPricingCounts.largeBoxCount,
-            mediumBoxCount: inventoryPricingCounts.mediumBoxCount,
-            smallBoxOrItemCount: inventoryPricingCounts.smallBoxOrItemCount,
-            totalBoxCount: inventoryPricingCounts.totalBoxCount,
-            pickupLongCarry,
-            dropoffLongCarry,
-            dismantleCount,
-            hasSpecialtyItems,
-            hasOverloadSpaces,
-            needsClearanceCrossSell,
-            distanceMiles: hasValidDistance ? distanceMiles : 0,
-            attribution: getAttribution(),
-          }),
-        });
-        const data = (await res.json()) as { ok?: boolean; id?: string };
-        if (res.ok && data.ok && data.id) {
-          setCapturedLeadId(data.id);
-        }
+      const res = await fetch("/api/quotes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isPriceUnlockLead: true,
+          isCustomQuote: false,
+          existingLeadId: capturedLeadId || undefined,
+          fullName: resolvedName,
+          email: resolvedEmail,
+          phone: resolvedPhone,
+          fromAddress: fromAddress.trim() || "To be confirmed",
+          toAddress: toAddress.trim() || "To be confirmed",
+          fromPostcode: normalizeUkPostcode(fromPostcode || "EH1 1AA"),
+          toPostcode: normalizeUkPostcode(toPostcode || "G1 1AX"),
+          fromFloor: pickupAccess,
+          fromLift: pickupLongCarry ? "long-carry" : "standard",
+          toFloor: dropoffAccess,
+          toLift: dropoffLongCarry ? "long-carry" : "standard",
+          moveDate: moveDate || "Flexible / TBC",
+          preferredTime,
+          moveType: propertySize,
+          pickupPropertyType: pickupSubtype?.label || "2 Bed House",
+          dropoffPropertyType: dropoffSubtype?.label || "2 Bed House",
+          vanSize: activeCalculation.vanSizeSlug,
+          vehicleLabel: activeCalculation.vehicleLabel,
+          helpers: activeCalculation.helpersSlug,
+          needsPacking: selectedPackage === "premium",
+          needsStorage: false,
+          packageTier: selectedPackage,
+          inventoryItemCount: inventoryMetrics.totalItems,
+          inventoryVolumeM3: inventoryMetrics.totalVolumeM3,
+          inventoryJson: JSON.stringify(inventoryMetrics.roomGroups),
+          largeItems: inventorySummaryText
+            ? inventorySummaryText.slice(0, 3900)
+            : undefined,
+          pricingMode,
+          roomCount,
+          extraVans,
+          bulkyItemCount: inventoryPricingCounts.bulkyItemCount,
+          largeBoxCount: inventoryPricingCounts.largeBoxCount,
+          mediumBoxCount: inventoryPricingCounts.mediumBoxCount,
+          smallBoxOrItemCount: inventoryPricingCounts.smallBoxOrItemCount,
+          totalBoxCount: inventoryPricingCounts.totalBoxCount,
+          pickupLongCarry,
+          dropoffLongCarry,
+          dismantleCount,
+          hasSpecialtyItems,
+          hasOverloadSpaces,
+          needsClearanceCrossSell,
+          distanceMiles: hasValidDistance ? distanceMiles : 0,
+          attribution: getAttribution(),
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        id?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setStepError(
+          data.error ||
+            "Could not save your details. Please check your entries and try again."
+        );
+        return;
       }
+      if (data.id) {
+        setCapturedLeadId(data.id);
+      }
+      setStep(4);
     } catch {
-      // Never block user from seeing their unlocked prices if background save fails
+      setStepError("Connection issue while saving your quote. Please try again.");
     } finally {
-      setPricesUnlocked(true);
-      setUnlockModalOpen(false);
       setUnlockSaving(false);
     }
   }
@@ -1003,7 +1020,7 @@ export function QuoteFunnel({
           circuitBreakerReasons: activeCalculation.circuitBreakerReasons,
           largeItems:
             inventoryMetrics.totalItems > 0
-              ? inventorySummaryText
+              ? inventorySummaryText.slice(0, 3900)
               : hasSpecialtyItems
               ? "Piano / Safe / >100kg specialist item"
               : undefined,
@@ -1203,8 +1220,7 @@ export function QuoteFunnel({
 
   const showLiveEstimatePill =
     !inCircuitBreaker &&
-    step >= 2 &&
-    effectivePricesUnlocked &&
+    step >= 4 &&
     !activeCalculation.isCircuitBreaker;
 
   const circuitBreakerHeading = dateEval.isUrgentUnder48h
@@ -1265,15 +1281,6 @@ export function QuoteFunnel({
                 >
                   {inCircuitBreaker ? "Back to Steps" : "Preview Custom Quote"}
                 </button>
-                {step === 3 && !inCircuitBreaker && (
-                  <button
-                    type="button"
-                    onClick={() => setUnlockModalOpen(true)}
-                    className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-                  >
-                    Preview Unlock Modal
-                  </button>
-                )}
               </>
             )}
           </div>
@@ -1292,6 +1299,8 @@ export function QuoteFunnel({
                 : step === 2
                 ? "Tell us what you're moving"
                 : step === 3
+                ? "Where should we send your instant quote?"
+                : step === 4
                 ? "Select a moving package"
                 : `Review breakdown & pre-authorise ${activeCalculation.depositPercent}% deposit`}
             </h2>
@@ -1301,8 +1310,10 @@ export function QuoteFunnel({
                 : step === 1
                 ? "Enter both UK addresses, property sizes, and move date to build your inventory."
                 : step === 2
-                ? "We've pre-filled a typical starter list — adjust any items before seeing your instant price."
+                ? "We've pre-filled a typical starter list — adjust any items before continuing."
                 : step === 3
+                ? "Enter your details below to unlock your fixed Standard and Full Pack prices — we'll keep your quote saved for you."
+                : step === 4
                 ? `Compare Standard Removal vs Full Pack & Move, then lock your slot with a refundable ${activeCalculation.depositPercent}% card hold.`
                 : `Verify your route and contact details below to place your ${activeCalculation.depositPercent}% refundable card hold.`}
             </p>
@@ -1332,10 +1343,10 @@ export function QuoteFunnel({
         </div>
       )}
 
-      {/* 4-Step Progress Tracker */}
+      {/* 5-Step Progress Tracker */}
       {!inCircuitBreaker && (
         <nav aria-label="Quote progress" className="mb-7">
-          <ol className="grid grid-cols-4 gap-2">
+          <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {STEPS.map((item) => {
               const isActive = step === item.num;
               const isCompleted = step > item.num;
@@ -1972,7 +1983,7 @@ export function QuoteFunnel({
 
                 <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <p className="text-xs text-slate-500">
-                    Next step: Select your items by room &amp; get instant prices.
+                    Next step: Review your room inventory.
                   </p>
                   <Button
                     type="button"
@@ -2084,27 +2095,196 @@ export function QuoteFunnel({
             </div>
           )}
 
-          {/* STAGE 3: PACKAGE SELECTION (PRICES FIRST + COMPACT EXTRAS BELOW) */}
+          {/* STAGE 3: MANDATORY CONTACT DETAILS BEFORE PRICING */}
           {step === 3 && (
-            <div className="space-y-6">
-              {!effectivePricesUnlocked && (
-                <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 text-xs sm:text-sm text-brand-purple font-medium">
-                    <Lock className="h-4 w-4 text-brand-orange shrink-0" />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+              <form
+                noValidate
+                onSubmit={handleStep3DetailsContinue}
+                className="lg:col-span-8 space-y-5"
+              >
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6 space-y-5">
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-orange">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Quote Ready
+                    </span>
+                    <h3 className="font-heading text-lg sm:text-xl font-bold text-brand-purple">
+                      Your fixed Standard &amp; Full Pack prices are calculated
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Enter your contact details below to reveal your prices and save your quote summary so you can revisit it anytime.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4">
+                    <div>
+                      <label
+                        htmlFor={`${formUid}-d3-name`}
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                      >
+                        Full Name *
+                      </label>
+                      <Input
+                        id={`${formUid}-d3-name`}
+                        autoFocus
+                        autoComplete="name"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Sarah Jenkins"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor={`${formUid}-d3-email`}
+                          className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                        >
+                          Email Address *
+                        </label>
+                        <Input
+                          id={`${formUid}-d3-email`}
+                          type="email"
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="e.g. sarah@example.co.uk"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`${formUid}-d3-phone`}
+                          className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                        >
+                          UK Phone Number *
+                        </label>
+                        <Input
+                          id={`${formUid}-d3-phone`}
+                          type="tel"
+                          autoComplete="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="e.g. 07700 900123"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-950">
+                    <Lock className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
                     <span>
-                      Your fixed quotes for <strong>{inventoryMetrics.totalItems} items</strong> are ready — enter your details to reveal prices.
+                      No obligation and no spam — your details simply save your quote so you can return anytime without re-entering your items.
                     </span>
                   </div>
+                </div>
+
+                {stepError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                  >
+                    {stepError}
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <Button
                     type="button"
-                    size="sm"
-                    onClick={() => setUnlockModalOpen(true)}
+                    variant="outline"
+                    disabled={unlockSaving}
+                    onClick={() => handleGoToStep(2)}
                   >
-                    Reveal Fixed Prices
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back to Inventory</span>
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="lg"
+                    disabled={unlockSaving}
+                    className="w-full sm:w-auto min-w-[240px]"
+                  >
+                    {unlockSaving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Preparing Your Prices…</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>View My Instant Prices</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
                   </Button>
                 </div>
-              )}
+              </form>
 
+              {/* Right Column: Price-Free Move Summary */}
+              <aside className="lg:col-span-4 space-y-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5 text-xs">
+                  <p className="font-heading text-sm font-bold text-brand-purple">
+                    Move Summary
+                  </p>
+                  <div className="space-y-2 text-slate-700">
+                    <div className="flex items-start gap-2">
+                      <MapPin className="h-4 w-4 text-brand-orange shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-slate-900">
+                          {normalizeUkPostcode(fromPostcode || "Origin")} →{" "}
+                          {normalizeUkPostcode(toPostcode || "Destination")}
+                        </p>
+                        <p className="text-slate-500">
+                          {pickupSubtype?.label || "Pickup"} to{" "}
+                          {dropoffSubtype?.label || "Delivery"}
+                          {hasValidDistance ? ` • ${distanceMiles} miles` : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-brand-orange shrink-0" />
+                      <span>
+                        Move date:{" "}
+                        <strong>
+                          {moveDate && !noMoveDateYet ? moveDate : "Flexible / TBC"}
+                        </strong>
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Truck className="h-4 w-4 text-brand-orange shrink-0" />
+                      <span>
+                        <strong>{activeCalculation.vehicleLabel}</strong> •{" "}
+                        {inventoryMetrics.totalItems} item
+                        {inventoryMetrics.totalItems === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-2.5 text-xs text-slate-700">
+                  <p className="font-heading text-sm font-bold text-brand-purple">
+                    Every fixed quote includes
+                  </p>
+                  {[
+                    "£50,000 complimentary goods-in-transit cover",
+                    "Fixed stair fee — no hourly stair meter",
+                    "Dedicated local crew — no multi-drop sharing",
+                  ].map((line) => (
+                    <div key={line} className="flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{line}</span>
+                    </div>
+                  ))}
+                </div>
+              </aside>
+            </div>
+          )}
+
+          {/* STAGE 4: PACKAGE SELECTION (UNLOCKED — PRICES FIRST + COMPACT EXTRAS BELOW) */}
+          {step === 4 && (
+            <div className="space-y-6">
               {/* Two Package Cards FIRST (Above the Fold) */}
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {/* 1. Standard Removal Card */}
@@ -2130,18 +2310,10 @@ export function QuoteFunnel({
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                           Fixed Total Price (Inc. VAT)
                         </p>
-                        <p
-                          className={`mt-1 font-heading text-3xl font-extrabold text-brand-purple transition ${
-                            !effectivePricesUnlocked ? "blur-md select-none" : ""
-                          }`}
-                        >
+                        <p className="mt-1 font-heading text-3xl font-extrabold text-brand-purple">
                           {formatGbp(standardCalculation.totalQuote)}
                         </p>
-                        <p
-                          className={`text-xs text-slate-600 mt-1 ${
-                            !effectivePricesUnlocked ? "blur-sm select-none" : ""
-                          }`}
-                        >
+                        <p className="text-xs text-slate-600 mt-1">
                           {standardCalculation.depositPercent}% refundable deposit hold today:{" "}
                           <strong className="text-brand-orange">
                             {formatGbp(standardCalculation.depositDueNow)}
@@ -2183,11 +2355,7 @@ export function QuoteFunnel({
                       className="w-full"
                       onClick={() => handleSelectPackage("standard")}
                     >
-                      <span>
-                        {effectivePricesUnlocked
-                          ? "Select Standard"
-                          : "Unlock Standard"}
-                      </span>
+                      <span>Select Standard</span>
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -2218,18 +2386,10 @@ export function QuoteFunnel({
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                           Fixed Total Price (Inc. VAT)
                         </p>
-                        <p
-                          className={`mt-1 font-heading text-3xl font-extrabold text-brand-purple transition ${
-                            !effectivePricesUnlocked ? "blur-md select-none" : ""
-                          }`}
-                        >
+                        <p className="mt-1 font-heading text-3xl font-extrabold text-brand-purple">
                           {formatGbp(premiumCalculation.totalQuote)}
                         </p>
-                        <p
-                          className={`text-xs text-slate-600 mt-1 ${
-                            !effectivePricesUnlocked ? "blur-sm select-none" : ""
-                          }`}
-                        >
+                        <p className="text-xs text-slate-600 mt-1">
                           {premiumCalculation.depositPercent}% refundable deposit hold today:{" "}
                           <strong className="text-brand-orange">
                             {formatGbp(premiumCalculation.depositDueNow)}
@@ -2264,11 +2424,7 @@ export function QuoteFunnel({
                       className="w-full"
                       onClick={() => handleSelectPackage("premium")}
                     >
-                      <span>
-                        {effectivePricesUnlocked
-                          ? "Select Full Pack & Move"
-                          : "Unlock Full Pack"}
-                      </span>
+                      <span>Select Full Pack &amp; Move</span>
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -2423,8 +2579,8 @@ export function QuoteFunnel({
             </div>
           )}
 
-          {/* STAGE 4: CHECKOUT & PRE-AUTH DEPOSIT HOLD */}
-          {step === 4 && (
+          {/* STAGE 5: CHECKOUT & PRE-AUTH DEPOSIT HOLD */}
+          {step === 5 && (
             <form noValidate={testMode} onSubmit={handleDepositCheckout} className="space-y-6">
               {/* Conversion Highlights */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2732,7 +2888,7 @@ export function QuoteFunnel({
               )}
 
               <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-2">
-                <Button type="button" variant="outline" onClick={() => handleGoToStep(3)}>
+                <Button type="button" variant="outline" onClick={() => handleGoToStep(4)}>
                   <ArrowLeft className="h-4 w-4" />
                   <span>Back to Packages</span>
                 </Button>
@@ -2762,21 +2918,6 @@ export function QuoteFunnel({
           )}
         </>
       )}
-
-      {/* AnyVan-style Lead-Capture Modal before showing Package Prices */}
-      <PriceUnlockDialog
-        open={unlockModalOpen}
-        fullName={fullName}
-        email={email}
-        phone={phone}
-        testMode={testMode}
-        unlocking={unlockSaving}
-        onChangeName={setFullName}
-        onChangeEmail={setEmail}
-        onChangePhone={setPhone}
-        onUnlock={handleUnlockPrices}
-        onClose={() => setUnlockModalOpen(false)}
-      />
 
       <VanFullDialog
         open={vanFullDialogOpen}

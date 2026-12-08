@@ -104,7 +104,13 @@ export const quoteSubmissionSchema = z.object({
     .max(60)
     .optional()
     .transform((v) => v || "driver-2-helpers"),
-  largeItems: optionalTrimmedString,
+  largeItems: z
+    .string()
+    .trim()
+    .max(4000)
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => (val ? val : undefined)),
   approxBoxes: z
     .union([z.number(), z.string(), z.null(), z.undefined()])
     .transform((val) => {
