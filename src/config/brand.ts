@@ -3,7 +3,7 @@
 
 export const BRAND = {
   name: "Vectoremovals",
-  legalName: "VECTOREMOVALS LIMITED",
+  legalName: "Vector Removals (trading name of BULB Logistics Ltd)",
   tagline: "Fixed-Price Removals • Packing • UK Moves",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://vectoremovals.co.uk",
 
@@ -12,13 +12,13 @@ export const BRAND = {
   phoneHref: "tel:+447836403272",
   whatsappNumber: "447836403272", // International digits without '+'
   whatsappDisplay: "+44 7836 403272",
-  email: "info@vectoremoval.co.uk",
+  email: "info@vectoremovals.co.uk",
 
-  // Location & UK registration placeholders
+  // Location & UK registration details
   serviceCoverage: "Scotland, London & Nationwide UK",
   operatingHours: "Mon – Sun: 7:00am – 9:00pm (7 Days a Week)",
-  companyNumber: "", // Add your UK Companies House number when ready
-  registeredAddress: "Edinburgh, London & Nationwide UK",
+  companyNumber: "SC809587",
+  registeredAddress: "Flemming House, 30 Fort Kinnaird, Edinburgh, EH15 3RD",
 
   // Trust & Google Reviews
   googleRating: "4.9",

@@ -20,7 +20,8 @@ export default function TermsPage() {
               Terms & Conditions
             </h1>
             <p className="mt-2 text-xs text-slate-500">
-              {BRAND.legalName} — UK Removals, Packing & Dispatch Terms
+              {BRAND.legalName} • Reg No. {BRAND.companyNumber} •{" "}
+              {BRAND.registeredAddress}
             </p>
           </div>
 

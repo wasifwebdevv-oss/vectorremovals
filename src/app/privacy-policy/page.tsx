@@ -20,9 +20,8 @@ export default function PrivacyPolicyPage() {
               Privacy Policy
             </h1>
             <p className="mt-2 text-xs text-slate-500">
-              Data Controller: {BRAND.legalName} ({BRAND.registeredAddress}) •
-              Template notice — review with your legal/business details before
-              live launch.
+              Data Controller: {BRAND.legalName} • Reg No. {BRAND.companyNumber} •{" "}
+              {BRAND.registeredAddress}
             </p>
           </div>
 

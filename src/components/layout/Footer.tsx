@@ -155,7 +155,7 @@ export function Footer() {
               <p className="text-xs leading-relaxed">
                 {BRAND.companyNumber ? (
                   <>
-                    Company No: {BRAND.companyNumber}
+                    Reg No. {BRAND.companyNumber}
                     <br />
                   </>
                 ) : null}
