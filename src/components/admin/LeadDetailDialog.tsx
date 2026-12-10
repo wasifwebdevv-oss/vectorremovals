@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   CheckSquare,
   Copy,
+  CreditCard,
   FileText,
+  Link2,
   Loader2,
   Mail,
   MessageCircle,
@@ -175,6 +177,14 @@ export function LeadDetailDialog({
   const [feedback, setFeedback] = useState("");
   const [savingMeta, setSavingMeta] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [manualPayMethod, setManualPayMethod] = useState<
+    "BACS" | "CASH" | "CARD_ON_DAY" | "STRIPE"
+  >("BACS");
+  const [sendPayReceipt, setSendPayReceipt] = useState(true);
+  const [confirmRefundOpen, setConfirmRefundOpen] = useState(false);
+  const [copiedPayLinkType, setCopiedPayLinkType] = useState<
+    null | "deposit" | "balance"
+  >(null);
   const [copiedDriver, setCopiedDriver] = useState(false);
   const [calcMilesBusy, setCalcMilesBusy] = useState(false);
 
@@ -317,6 +327,10 @@ export function LeadDetailDialog({
 
     setActiveTab("overview");
     setFeedback("");
+    setConfirmRefundOpen(false);
+    setCopiedPayLinkType(null);
+    setSendPayReceipt(true);
+    setManualPayMethod("BACS");
     setStatus(lead.status);
     setLostReason(lead.lostReason || "");
     setFollowUpDate(lead.followUpDate || "");
@@ -914,7 +928,8 @@ export function LeadDetailDialog({
       | "MARK_DEPOSIT_BACS"
       | "MARK_BALANCE_PAID"
       | "CAPTURE_STRIPE_HOLD"
-      | "RELEASE_STRIPE_HOLD",
+      | "RELEASE_STRIPE_HOLD"
+      | "REFUND_STRIPE_DEPOSIT",
     paymentMethod?: "STRIPE" | "BACS" | "CASH" | "CARD_ON_DAY"
   ) {
     if (!lead) return;
@@ -931,7 +946,11 @@ export function LeadDetailDialog({
       const res = await fetch(`/api/admin/leads/${lead.id}/payment`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, paymentMethod }),
+        body: JSON.stringify({
+          action,
+          paymentMethod,
+          sendReceipt: sendPayReceipt,
+        }),
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -939,10 +958,45 @@ export function LeadDetailDialog({
         error?: string;
       };
       if (res.ok && json.ok) {
+        setConfirmRefundOpen(false);
         await onLeadUpdated();
         setFeedback(json.message || "Payment status updated.");
       } else {
         setFeedback(json.error || "Could not update payment status.");
+      }
+    } finally {
+      setPaymentBusy(false);
+    }
+  }
+
+  async function handleCopyPaymentLink(linkType: "deposit" | "balance") {
+    if (!lead) return;
+    setPaymentBusy(true);
+    setFeedback("");
+    try {
+      const res = await fetch(`/api/admin/leads/${lead.id}/payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "GENERATE_PAYMENT_LINK",
+          linkType,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        paymentLinkUrl?: string;
+        message?: string;
+        error?: string;
+      };
+      if (res.ok && json.ok && json.paymentLinkUrl) {
+        await navigator.clipboard.writeText(json.paymentLinkUrl);
+        setCopiedPayLinkType(linkType);
+        setTimeout(() => setCopiedPayLinkType(null), 3000);
+        setFeedback(
+          `${json.message || "Payment link ready."} Copied to clipboard for WhatsApp/SMS.`
+        );
+      } else {
+        setFeedback(json.error || "Could not generate payment link.");
       }
     } finally {
       setPaymentBusy(false);
@@ -2725,11 +2779,11 @@ export function LeadDetailDialog({
             {/* TAB 4: PAYMENTS & PRINT */}
             {activeTab === "payments" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {/* Deposit & Balance Controls */}
+                {/* Payments, Links & Refunds */}
                 <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-heading font-bold uppercase tracking-wider text-brand-purple">
-                      Customer Payments &amp; Card Holds
+                      Payments, Links &amp; Refunds
                     </p>
                     <Badge variant={payBadge.variant}>{payBadge.label}</Badge>
                   </div>
@@ -2765,62 +2819,219 @@ export function LeadDetailDialog({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    {lead.paymentStatus === "PRE_AUTHORIZED" && (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={paymentBusy}
-                          onClick={() =>
-                            void handlePaymentAction("CAPTURE_STRIPE_HOLD", "STRIPE")
-                          }
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Confirm Crew &amp; Take Deposit Payment</span>
-                        </Button>
+                  {/* Quick Copy Stripe Link for WhatsApp / SMS */}
+                  {lead.paymentStatus !== "BALANCE_PAID" && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-slate-600 flex items-center gap-1.5 font-medium">
+                        <CreditCard className="h-3.5 w-3.5 text-brand-orange shrink-0" />
+                        <span>Share Stripe Checkout link on WhatsApp / SMS</span>
+                      </span>
+                      {lead.paymentStatus === "PAID" ||
+                      lead.paymentStatus === "SIMULATED_PAID" ||
+                      lead.paymentStatus === "PRE_AUTHORIZED" ? (
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           disabled={paymentBusy}
-                          onClick={() =>
-                            void handlePaymentAction("RELEASE_STRIPE_HOLD", "STRIPE")
-                          }
+                          onClick={() => void handleCopyPaymentLink("balance")}
                         >
-                          <span>Cancel &amp; Release Customer Card (£0 Fee)</span>
+                          <Link2 className="h-3.5 w-3.5 text-brand-orange" />
+                          <span>
+                            {copiedPayLinkType === "balance"
+                              ? "Balance Link Copied!"
+                              : "Copy Balance Payment Link"}
+                          </span>
                         </Button>
-                      </>
-                    )}
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={paymentBusy}
+                          onClick={() => void handleCopyPaymentLink("deposit")}
+                        >
+                          <Link2 className="h-3.5 w-3.5 text-brand-orange" />
+                          <span>
+                            {copiedPayLinkType === "deposit"
+                              ? "Deposit Link Copied!"
+                              : `Copy ${depositPct}% Deposit Link`}
+                          </span>
+                        </Button>
+                      )}
+                    </div>
+                  )}
 
-                    {(lead.paymentStatus === "UNPAID" ||
-                      lead.paymentStatus === "CUSTOM_PENDING") && (
+                  {/* Legacy Pre-Auth Controls (only if lead used old hold flow) */}
+                  {lead.paymentStatus === "PRE_AUTHORIZED" && (
+                    <div className="flex flex-wrap gap-2 rounded-lg border border-purple-200 bg-purple-50/70 p-3">
                       <Button
                         type="button"
                         size="sm"
                         disabled={paymentBusy}
                         onClick={() =>
-                          void handlePaymentAction("MARK_DEPOSIT_BACS", "BACS")
+                          void handlePaymentAction("CAPTURE_STRIPE_HOLD", "STRIPE")
                         }
                       >
-                        <span>Mark Deposit Paid by Bank Transfer</span>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Confirm Crew &amp; Capture Held Deposit</span>
                       </Button>
-                    )}
-
-                    {lead.paymentStatus !== "BALANCE_PAID" && (
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
                         disabled={paymentBusy}
                         onClick={() =>
-                          void handlePaymentAction("MARK_BALANCE_PAID", "BACS")
+                          void handlePaymentAction("RELEASE_STRIPE_HOLD", "STRIPE")
                         }
                       >
-                        <span>Mark Full Balance Paid</span>
+                        <span>Release Card Hold (£0 Fee)</span>
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
+
+                  {/* Manual Payment Method Selector + Action Buttons */}
+                  {lead.paymentStatus !== "BALANCE_PAID" && (
+                    <div className="rounded-lg border border-slate-200 p-3 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            Payment Method Received
+                          </label>
+                          <Select
+                            value={manualPayMethod}
+                            onChange={(e) =>
+                              setManualPayMethod(
+                                e.target.value as
+                                  | "BACS"
+                                  | "CASH"
+                                  | "CARD_ON_DAY"
+                                  | "STRIPE"
+                              )
+                            }
+                          >
+                            <option value="BACS">Bank Transfer (Faster Payments)</option>
+                            <option value="CASH">Cash on Move Day</option>
+                            <option value="CARD_ON_DAY">Card / SumUp on Move Day</option>
+                            <option value="STRIPE">Stripe / Other Card</option>
+                          </Select>
+                        </div>
+
+                        <label className="flex items-center gap-2 pt-3 sm:pt-4 cursor-pointer text-xs text-slate-700 font-medium">
+                          <input
+                            type="checkbox"
+                            checked={sendPayReceipt}
+                            onChange={(e) => setSendPayReceipt(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 text-brand-orange"
+                          />
+                          <span>Email payment receipt to customer</span>
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {(lead.paymentStatus === "UNPAID" ||
+                          lead.paymentStatus === "CUSTOM_PENDING" ||
+                          lead.paymentStatus === "REFUNDED") && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={paymentBusy}
+                            onClick={() =>
+                              void handlePaymentAction(
+                                "MARK_DEPOSIT_BACS",
+                                manualPayMethod
+                              )
+                            }
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>Mark Deposit Paid</span>
+                          </Button>
+                        )}
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={
+                            lead.paymentStatus === "PAID" ||
+                            lead.paymentStatus === "SIMULATED_PAID"
+                              ? "primary"
+                              : "outline"
+                          }
+                          disabled={paymentBusy}
+                          onClick={() =>
+                            void handlePaymentAction(
+                              "MARK_BALANCE_PAID",
+                              manualPayMethod
+                            )
+                          }
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Mark Paid in Full (Remaining Balance)</span>
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Refund Deposit (available once deposit is paid) */}
+                  {(lead.paymentStatus === "PAID" ||
+                    lead.paymentStatus === "SIMULATED_PAID") && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 flex flex-wrap items-center justify-between gap-2">
+                      {!confirmRefundOpen ? (
+                        <>
+                          <span className="text-xs text-amber-950">
+                            Need to cancel crew or issue a full deposit refund?
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={paymentBusy}
+                            onClick={() => setConfirmRefundOpen(true)}
+                          >
+                            <span>Refund Deposit</span>
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-xs font-semibold text-red-700">
+                            Refund {lead.depositDueGbp !== null ? formatGbp(lead.depositDueGbp) : "deposit"}
+                            {lead.stripeSessionId && lead.stripeSessionId !== "cs_test_local"
+                              ? " via Stripe"
+                              : " & mark Refunded"}
+                            ?
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={paymentBusy}
+                              onClick={() =>
+                                void handlePaymentAction(
+                                  "REFUND_STRIPE_DEPOSIT",
+                                  lead.paymentMethod === "BACS" ||
+                                    lead.paymentMethod === "CASH" ||
+                                    lead.paymentMethod === "CARD_ON_DAY"
+                                    ? lead.paymentMethod
+                                    : "STRIPE"
+                                )
+                              }
+                            >
+                              <span>Confirm Refund</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={paymentBusy}
+                              onClick={() => setConfirmRefundOpen(false)}
+                            >
+                              <span>Cancel</span>
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
 
                   <div className="border-t border-slate-100 pt-3 flex items-center justify-between gap-2 text-slate-500">
                     <span>

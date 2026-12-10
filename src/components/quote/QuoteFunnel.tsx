@@ -74,6 +74,7 @@ export interface QuoteFunnelProps {
   defaultVanSize?: string;
   compactHeader?: boolean;
   initialTestModeEnabled?: boolean;
+  stripeCheckoutEnabled?: boolean;
 }
 
 const STEPS = [
@@ -99,6 +100,7 @@ export function QuoteFunnel({
   defaultMoveType = "",
   compactHeader = false,
   initialTestModeEnabled = false,
+  stripeCheckoutEnabled = true,
 }: QuoteFunnelProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1114,7 +1116,7 @@ export function QuoteFunnel({
     }
 
     if (!resolvedMoveDate) {
-      setStepError("Please choose your exact moving date before pre-authorising your deposit.");
+      setStepError("Please choose your exact moving date before booking your deposit.");
       return;
     }
 
@@ -1310,7 +1312,7 @@ export function QuoteFunnel({
                 ? "Where should we send your instant quote?"
                 : step === 4
                 ? "Select a moving package"
-                : `Review breakdown & pre-authorise ${activeCalculation.depositPercent}% deposit`}
+                : `Review breakdown & pay ${activeCalculation.depositPercent}% refundable deposit`}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {inCircuitBreaker
@@ -1322,8 +1324,8 @@ export function QuoteFunnel({
                 : step === 3
                 ? "Enter your details below to unlock your fixed Standard and Full Pack prices — we'll keep your quote saved for you."
                 : step === 4
-                ? `Compare Standard Removal vs Full Pack & Move, then lock your slot with a refundable ${activeCalculation.depositPercent}% card hold.`
-                : `Verify your route and contact details below to place your ${activeCalculation.depositPercent}% refundable card hold.`}
+                ? `Compare Standard Removal vs Full Pack & Move, then lock your slot with a ${activeCalculation.depositPercent}% refundable deposit.`
+                : `Verify your route and contact details below to lock your slot with a ${activeCalculation.depositPercent}% refundable deposit.`}
             </p>
           </div>
 
@@ -1338,7 +1340,7 @@ export function QuoteFunnel({
                 {formatGbp(activeCalculation.totalQuote)}
               </p>
               <p className="text-xs text-slate-600">
-                {activeCalculation.depositPercent}% Hold:{" "}
+                {activeCalculation.depositPercent}% Deposit:{" "}
                 <strong>{formatGbp(activeCalculation.depositDueNow)}</strong>
               </p>
             </div>
@@ -1969,7 +1971,7 @@ export function QuoteFunnel({
                           }`}
                         >
                           {dateEval.isUrgentUnder48h
-                            ? "Within 48 hours — we check urgent crew availability before any card hold."
+                            ? "Within 48 hours — we check urgent crew availability before any deposit is taken."
                             : dateEval.isShortNotice
                             ? "Short-notice move date (2–6 days away)"
                             : dateEval.isPeakDay
@@ -2040,7 +2042,7 @@ export function QuoteFunnel({
                     "Trained uniformed crew + Luton/Maxi fleet with blankets & straps",
                     "£50,000 complimentary goods-in-transit insurance",
                     "First 15 driving miles included at £0 extra charge",
-                    "Lock your slot with a 15%–20% card pre-authorisation (£0 fee if cancelled before dispatch)",
+                    "Lock your slot with a 15%–20% refundable deposit (100% refunded if crew unavailable)",
                   ].map((line) => (
                     <div key={line} className="flex items-start gap-2">
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -2322,7 +2324,7 @@ export function QuoteFunnel({
                           {formatGbp(standardCalculation.totalQuote)}
                         </p>
                         <p className="text-xs text-slate-600 mt-1">
-                          {standardCalculation.depositPercent}% refundable deposit hold today:{" "}
+                          {standardCalculation.depositPercent}% refundable deposit today:{" "}
                           <strong className="text-brand-orange">
                             {formatGbp(standardCalculation.depositDueNow)}
                           </strong>{" "}
@@ -2398,7 +2400,7 @@ export function QuoteFunnel({
                           {formatGbp(premiumCalculation.totalQuote)}
                         </p>
                         <p className="text-xs text-slate-600 mt-1">
-                          {premiumCalculation.depositPercent}% refundable deposit hold today:{" "}
+                          {premiumCalculation.depositPercent}% refundable deposit today:{" "}
                           <strong className="text-brand-orange">
                             {formatGbp(premiumCalculation.depositDueNow)}
                           </strong>{" "}
@@ -2740,7 +2742,7 @@ export function QuoteFunnel({
                 </div>
                 <div className="flex justify-between rounded-xl bg-brand-purple px-4 py-3 text-white font-bold">
                   <span>
-                    {activeCalculation.depositPercent}% Refundable Deposit Hold Today
+                    {activeCalculation.depositPercent}% Refundable Deposit Today
                   </span>
                   <span className="text-brand-orange text-lg">
                     {formatGbp(activeCalculation.depositDueNow)}
@@ -2748,7 +2750,7 @@ export function QuoteFunnel({
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-600">
                   <span>
-                    Card hold only — £0 fee if cancelled before dispatch.
+                    100% refunded if we cannot confirm your crew.
                   </span>
                   <span className="font-semibold text-slate-800">
                     {activeCalculation.balancePercent}% balance payable on move day:{" "}
@@ -2895,6 +2897,14 @@ export function QuoteFunnel({
                 </div>
               )}
 
+              {!stripeCheckoutEnabled && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs sm:text-sm text-emerald-950">
+                  <strong>No card needed right now:</strong> confirm your details
+                  below to reserve your provisional slot and receive a secure
+                  payment link or bank transfer details from our UK coordinator.
+                </div>
+              )}
+
               <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-2">
                 <Button type="button" variant="outline" onClick={() => handleGoToStep(4)}>
                   <ArrowLeft className="h-4 w-4" />
@@ -2909,14 +2919,21 @@ export function QuoteFunnel({
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Preparing Secure Checkout…</span>
+                      <span>
+                        {stripeCheckoutEnabled
+                          ? "Preparing Secure Checkout…"
+                          : "Saving Booking Request…"}
+                      </span>
                     </>
                   ) : (
                     <>
                       <CreditCard className="h-4 w-4" />
                       <span>
-                        Lock Slot with {activeCalculation.depositPercent}% Deposit Hold (
-                        {formatGbp(activeCalculation.depositDueNow)})
+                        {stripeCheckoutEnabled
+                          ? `Pay ${activeCalculation.depositPercent}% Refundable Deposit (${formatGbp(
+                              activeCalculation.depositDueNow
+                            )}) & Book`
+                          : "Reserve Slot & Request Payment Link"}
                       </span>
                     </>
                   )}

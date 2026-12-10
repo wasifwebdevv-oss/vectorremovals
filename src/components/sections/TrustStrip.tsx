@@ -18,7 +18,7 @@ const PILLARS = [
   },
   {
     icon: CalendarCheck,
-    title: "15%–20% Refundable Card Hold",
+    title: "15%–20% Refundable Deposit",
     desc: "Lock your dedicated crew today — balance paid on move day",
   },
 ];

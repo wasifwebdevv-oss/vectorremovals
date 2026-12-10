@@ -285,6 +285,9 @@ export async function POST(request: Request) {
           if (updatedLocal) {
             referenceCode = updatedLocal.referenceCode;
             leadId = updatedLocal.id;
+            if (existingLocal.status === "PRICE_CHECKED") {
+              await notifyNewQuoteLead(updatedLocal);
+            }
           } else {
             referenceCode = existingLocal.referenceCode;
             leadId = existingLocal.id;
@@ -312,6 +315,9 @@ export async function POST(request: Request) {
           });
           referenceCode = updatedRemote.referenceCode;
           leadId = updatedRemote.id;
+          if (existingRemote.status === "PRICE_CHECKED") {
+            await notifyNewQuoteLead(updatedRemote);
+          }
         } else {
           referenceCode = await generateReferenceCode();
           const lead = await prisma.quoteLead.create({
@@ -338,7 +344,7 @@ export async function POST(request: Request) {
         const desc = `${propertyLabel} • ${fromPostcode} → ${toPostcode} on ${data.moveDate}`;
         const devCheckoutUrl = `/checkout-test?ref=${encodeURIComponent(
           referenceCode
-        )}&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&depositPct=${calc.depositPercent}&preauth=1&desc=${encodeURIComponent(
+        )}&paymentType=deposit&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&depositPct=${calc.depositPercent}&preauth=0&desc=${encodeURIComponent(
           desc
         )}&email=${encodeURIComponent(data.email)}`;
 
@@ -377,7 +383,7 @@ export async function POST(request: Request) {
             currency: "gbp",
             unit_amount: calc.depositPence,
             product_data: {
-              name: `Vectoremovals ${calc.depositPercent}% Deposit Pre-Authorisation (${referenceCode})`,
+              name: `Vectoremovals ${calc.depositPercent}% Booking Deposit (${referenceCode})`,
               description: `${propertyLabel} • ${fromPostcode} → ${toPostcode} on ${data.moveDate} (Total ${formatGbp(calc.totalQuote)}; ${calc.balancePercent}% crew balance ${formatGbp(calc.balanceDue)} on move day)`,
             },
           },
@@ -385,7 +391,7 @@ export async function POST(request: Request) {
         },
       ],
       payment_intent_data: {
-        capture_method: "manual",
+        capture_method: "automatic",
         metadata: {
           referenceCode,
           leadId,
@@ -405,7 +411,7 @@ export async function POST(request: Request) {
         depositPercent: String(calc.depositPercent),
         moveDate: data.moveDate,
       },
-      success_url: `${origin}/thank-you?ref=${encodeURIComponent(referenceCode)}&paid=1&preauth=1&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&depositPct=${calc.depositPercent}&session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${origin}/thank-you?ref=${encodeURIComponent(referenceCode)}&paid=1&total=${calc.totalQuote}&deposit=${calc.depositDueNow}&depositPct=${calc.depositPercent}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/quote?cancelled=1&ref=${encodeURIComponent(referenceCode)}`,
     });
 

@@ -71,16 +71,51 @@ function openPrintableDocument(title: string, bodyHtml: string): void {
   win.document.close();
 }
 
+function resolveDriverCollectionAmount(lead: QuoteLeadRecord): {
+  whatsappLine: string;
+  sheetBannerLabel: string;
+  sheetAmount: string;
+} {
+  const total = getLeadDisplayValueGbp(lead);
+  const hasDepositPaid =
+    lead.paymentStatus === "PAID" ||
+    lead.paymentStatus === "SIMULATED_PAID" ||
+    lead.paymentStatus === "PRE_AUTHORIZED";
+
+  if (lead.paymentStatus === "BALANCE_PAID") {
+    return {
+      whatsappLine: "PAID IN FULL (£0 to collect)",
+      sheetBannerLabel: "Move-Day Balance Due from Customer",
+      sheetAmount: "£0.00 (Paid in Full)",
+    };
+  }
+
+  if (hasDepositPaid) {
+    const bal =
+      lead.balanceDueGbp !== null
+        ? `£${lead.balanceDueGbp.toFixed(2)}`
+        : "TBC with office";
+    return {
+      whatsappLine: `${bal} to collect on completion (deposit already paid)`,
+      sheetBannerLabel: "Move-Day Balance Due from Customer",
+      sheetAmount: bal,
+    };
+  }
+
+  const fullStr = total !== null ? `£${total.toFixed(2)}` : "Confirm with office";
+  return {
+    whatsappLine: `${fullStr} FULL AMOUNT — DEPOSIT NOT PAID YET (confirm with office!)`,
+    sheetBannerLabel: "FULL AMOUNT DUE (Deposit Not Paid Yet!)",
+    sheetAmount: fullStr,
+  };
+}
+
 export function buildDriverWhatsAppText(
   lead: QuoteLeadRecord,
   defaultChecklistLabels?: string[]
 ): string {
-  const balanceText =
-    lead.paymentStatus === "BALANCE_PAID"
-      ? "PAID IN FULL (£0 to collect)"
-      : lead.balanceDueGbp !== null
-      ? `£${lead.balanceDueGbp.toFixed(2)} to collect on completion`
-      : "TBC with office";
+  const collection = resolveDriverCollectionAmount(lead);
+  const balanceText = collection.whatsappLine;
 
   const checklist = parseChecklist(lead.checklistJson, defaultChecklistLabels);
   const openTasks = checklist.filter((c) => !c.done).map((c) => `- [ ] ${c.label}`);
@@ -126,12 +161,8 @@ export function openDriverJobSheetPrint(
     lead.inventoryVolumeM3,
     lead.vanSize
   );
-  const balanceDueLabel =
-    lead.paymentStatus === "BALANCE_PAID"
-      ? "£0.00 (Paid in Full)"
-      : lead.balanceDueGbp !== null
-      ? `£${lead.balanceDueGbp.toFixed(2)}`
-      : "Confirm with office";
+  const collection = resolveDriverCollectionAmount(lead);
+  const balanceDueLabel = collection.sheetAmount;
 
   const inventoryHtml =
     rooms.length > 0
@@ -212,7 +243,7 @@ export function openDriverJobSheetPrint(
     }
 
     <div class="balance-banner">
-      <span>Move-Day Balance Due from Customer</span>
+      <span>${escapeHtml(collection.sheetBannerLabel)}</span>
       <span class="balance-amt">${escapeHtml(balanceDueLabel)}</span>
     </div>
   `;
@@ -225,11 +256,28 @@ export function openCustomerQuoteReceiptPrint(lead: QuoteLeadRecord): void {
   const paymentBadge = formatPaymentBadge(lead.paymentStatus);
   const depositPct = lead.depositRate ? Math.round(lead.depositRate * 100) : 20;
 
+  const hasDepositPaid =
+    lead.paymentStatus === "PAID" ||
+    lead.paymentStatus === "SIMULATED_PAID" ||
+    lead.paymentStatus === "PRE_AUTHORIZED" ||
+    lead.paymentStatus === "BALANCE_PAID";
+  const remainingDueStr =
+    lead.paymentStatus === "BALANCE_PAID"
+      ? "£0.00 (Paid in Full)"
+      : !hasDepositPaid
+      ? total !== null
+        ? `£${total.toFixed(2)} (Deposit not paid yet)`
+        : "—"
+      : lead.balanceDueGbp !== null
+      ? `£${lead.balanceDueGbp.toFixed(2)}`
+      : "—";
+
   const bodyHtml = `
     <div class="header">
       <div>
         <h1 class="brand">${escapeHtml(BRAND.name)}</h1>
         <p class="sub">${escapeHtml(BRAND.siteUrl.replace(/^https?:\/\//, ""))} • ${escapeHtml(BRAND.phoneDisplay)} • ${escapeHtml(BRAND.email)}</p>
+        <p class="sub">${escapeHtml(BRAND.legalName)}${BRAND.companyNumber ? ` • Reg No. ${escapeHtml(BRAND.companyNumber)}` : ""} • ${escapeHtml(BRAND.registeredAddress)}</p>
       </div>
       <div class="ref-box">
         <span class="ref">${escapeHtml(lead.referenceCode)}</span>
@@ -285,7 +333,7 @@ export function openCustomerQuoteReceiptPrint(lead: QuoteLeadRecord): void {
         </tr>
         <tr class="total-row">
           <td>Remaining Balance Payable on Moving Day</td>
-          <td class="money">${lead.paymentStatus === "BALANCE_PAID" ? "£0.00 (Paid)" : lead.balanceDueGbp !== null ? `£${lead.balanceDueGbp.toFixed(2)}` : "—"}</td>
+          <td class="money">${escapeHtml(remainingDueStr)}</td>
         </tr>
       </tbody>
     </table>

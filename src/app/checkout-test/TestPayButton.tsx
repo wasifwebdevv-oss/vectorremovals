@@ -7,12 +7,14 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 interface TestPayButtonProps {
   referenceCode: string;
   deposit: number;
+  paymentType?: "deposit" | "balance";
   successHref: string;
 }
 
 export function TestPayButton({
   referenceCode,
   deposit,
+  paymentType = "deposit",
   successHref,
 }: TestPayButtonProps) {
   const router = useRouter();
@@ -27,6 +29,7 @@ export function TestPayButton({
         body: JSON.stringify({
           referenceCode,
           depositGbp: deposit,
+          paymentType,
         }),
       });
     } catch {
@@ -50,8 +53,10 @@ export function TestPayButton({
       )}
       <span>
         {busy
-          ? "Pre-Authorising Test Booking…"
-          : `Pre-Authorise £${deposit.toFixed(2)} (Simulate Stripe Hold)`}
+          ? "Processing Test Payment…"
+          : paymentType === "balance"
+          ? `Pay £${deposit.toFixed(2)} (Simulate Balance Payment)`
+          : `Pay £${deposit.toFixed(2)} (Simulate Stripe Deposit)`}
       </span>
     </button>
   );

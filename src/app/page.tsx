@@ -401,8 +401,8 @@ export default function HomePage() {
           </h2>
           <p className="mt-3 text-base sm:text-lg text-slate-300">
             Build your room list online in under 2 minutes with automatic route
-            mileage, live van space checking, and a refundable 15%–20% card hold
-            only if you book.
+            mileage, live van space checking, and a 15%–20% refundable booking
+            deposit only if you book.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link

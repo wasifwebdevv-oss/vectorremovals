@@ -759,6 +759,7 @@ export function markLocalQuoteBookedByRef(
       | "PRE_AUTHORIZED"
       | "SIMULATED_PAID"
       | "BALANCE_PAID"
+      | "REFUNDED"
       | "UNPAID";
   }
 ): QuoteLead | null {
@@ -769,15 +770,24 @@ export function markLocalQuoteBookedByRef(
   if (idx === -1) return null;
 
   const existing = snapshot.quotes[idx];
-  const sessionTag = opts?.sessionId || "cs_test_local";
-  const paymentStatus =
+  const sessionTag = opts?.sessionId || existing.stripeSessionId || "cs_test_local";
+  const requestedStatus =
     opts?.paymentStatus ||
     (sessionTag === "cs_test_local" ? "SIMULATED_PAID" : "PAID");
 
+  // Never downgrade a paid-in-full booking back to deposit-paid on delayed events
+  const paymentStatus =
+    existing.paymentStatus === "BALANCE_PAID" &&
+    (requestedStatus === "PAID" ||
+      requestedStatus === "PRE_AUTHORIZED" ||
+      requestedStatus === "SIMULATED_PAID")
+      ? "BALANCE_PAID"
+      : requestedStatus;
+
   const nextStatus =
-    paymentStatus === "UNPAID"
-      ? existing.status === "COMPLETED"
-        ? "COMPLETED"
+    paymentStatus === "UNPAID" || paymentStatus === "REFUNDED"
+      ? existing.status === "COMPLETED" || existing.status === "LOST"
+        ? existing.status
         : "QUOTED"
       : existing.status === "COMPLETED"
       ? "COMPLETED"
@@ -791,7 +801,7 @@ export function markLocalQuoteBookedByRef(
     stripeSessionId: sessionTag,
     ...(paymentStatus === "BALANCE_PAID"
       ? { balancePaidAt: new Date().toISOString() }
-      : paymentStatus === "UNPAID"
+      : paymentStatus === "UNPAID" || paymentStatus === "REFUNDED"
       ? { balancePaidAt: null }
       : {}),
     updatedAt: new Date().toISOString(),

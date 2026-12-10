@@ -38,3 +38,7 @@ export function isStripeSimulatorEnabledServer(): boolean {
     process.env.NODE_ENV !== "production"
   );
 }
+
+export function isOnlinePaymentActiveServer(): boolean {
+  return Boolean(getNormalizedStripeSecret()) || isStripeSimulatorEnabledServer();
+}

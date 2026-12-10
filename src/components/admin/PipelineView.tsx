@@ -31,6 +31,7 @@ export type PipelineHotFilter =
   | "UNREAD"
   | "NEW"
   | "PRICE_CHECKED"
+  | "DEPOSIT_PAID"
   | "PREAUTH"
   | "UNPAID"
   | "CUSTOM"
@@ -67,13 +68,16 @@ export function PipelineView({
     const unread = quotes.filter((q) => Boolean(q.hasUnreadReply)).length;
     const newCount = quotes.filter((q) => q.status === "NEW").length;
     const priceChecked = quotes.filter((q) => q.status === "PRICE_CHECKED").length;
+    const depositPaid = quotes.filter(
+      (q) => q.paymentStatus === "PAID" || q.paymentStatus === "SIMULATED_PAID"
+    ).length;
     const preAuth = quotes.filter(
-      (q) => q.paymentStatus === "PRE_AUTHORIZED" || q.paymentStatus === "SIMULATED_PAID"
+      (q) => q.paymentStatus === "PRE_AUTHORIZED"
     ).length;
     const unpaid = quotes.filter(
       (q) =>
         (q.status === "NEW" || q.status === "CONTACTED" || q.status === "QUOTED") &&
-        q.paymentStatus === "UNPAID"
+        (q.paymentStatus === "UNPAID" || q.paymentStatus === "REFUNDED")
     ).length;
     const custom = quotes.filter(
       (q) =>
@@ -91,7 +95,17 @@ export function PipelineView({
         q.status !== "LOST"
     ).length;
     const clearance = quotes.filter((q) => q.needsClearanceCrossSell).length;
-    return { unread, newCount, priceChecked, preAuth, unpaid, custom, overdue, clearance };
+    return {
+      unread,
+      newCount,
+      priceChecked,
+      depositPaid,
+      preAuth,
+      unpaid,
+      custom,
+      overdue,
+      clearance,
+    };
   }, [quotes, todayIso]);
 
   const filteredQuotes = useMemo(() => {
@@ -102,19 +116,20 @@ export function PipelineView({
         return quotes.filter((q) => q.status === "NEW");
       case "PRICE_CHECKED":
         return quotes.filter((q) => q.status === "PRICE_CHECKED");
-      case "PREAUTH":
+      case "DEPOSIT_PAID":
         return quotes.filter(
           (q) =>
-            q.paymentStatus === "PRE_AUTHORIZED" ||
-            q.paymentStatus === "SIMULATED_PAID"
+            q.paymentStatus === "PAID" || q.paymentStatus === "SIMULATED_PAID"
         );
+      case "PREAUTH":
+        return quotes.filter((q) => q.paymentStatus === "PRE_AUTHORIZED");
       case "UNPAID":
         return quotes.filter(
           (q) =>
             (q.status === "NEW" ||
               q.status === "CONTACTED" ||
               q.status === "QUOTED") &&
-            q.paymentStatus === "UNPAID"
+            (q.paymentStatus === "UNPAID" || q.paymentStatus === "REFUNDED")
         );
       case "CUSTOM":
         return quotes.filter(
@@ -161,11 +176,20 @@ export function PipelineView({
       urgent: counts.priceChecked > 0,
     },
     {
-      key: "PREAUTH",
-      label: "Cards Held (Confirm Crew)",
-      count: counts.preAuth,
-      urgent: counts.preAuth > 0,
+      key: "DEPOSIT_PAID",
+      label: "Deposit Paid (Balance Due)",
+      count: counts.depositPaid,
     },
+    ...(counts.preAuth > 0
+      ? [
+          {
+            key: "PREAUTH" as PipelineHotFilter,
+            label: "Legacy Holds (Action)",
+            count: counts.preAuth,
+            urgent: true,
+          },
+        ]
+      : []),
     { key: "UNPAID", label: "Waiting for Deposit", count: counts.unpaid },
     { key: "CUSTOM", label: "Needs Manual Price", count: counts.custom },
     {

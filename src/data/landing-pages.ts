@@ -22,7 +22,7 @@ export const LANDING_PAGES: LandingPageConfig[] = [
       "£50,000 Goods in Transit & Public Liability Insured",
       "First 15 Driving Miles Free • Auto UK Postcode Mileage",
       "Optional Full Packing (+£250–£450) & Dismantling (£35/item)",
-      "15%–20% Refundable Card Hold — Balance Paid on Move Day",
+      "15%–20% Refundable Deposit — Balance Paid on Move Day",
     ],
     trustPoints: [
       {

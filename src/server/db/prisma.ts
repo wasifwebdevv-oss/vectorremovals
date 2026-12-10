@@ -375,6 +375,7 @@ export async function markQuoteLeadPaidInDb(params: {
     | "PRE_AUTHORIZED"
     | "SIMULATED_PAID"
     | "BALANCE_PAID"
+    | "REFUNDED"
     | "UNPAID";
   sessionId: string;
   notePrefix: string;
@@ -390,15 +391,24 @@ export async function markQuoteLeadPaidInDb(params: {
 
   const existing = await prisma.quoteLead.findUnique({
     where,
-    select: { id: true, status: true },
+    select: { id: true, status: true, paymentStatus: true, stripeSessionId: true },
   });
 
   if (!existing) return null;
 
+  // Never downgrade a paid-in-full booking back to deposit-paid on delayed webhooks
+  const effectivePaymentStatus =
+    existing.paymentStatus === "BALANCE_PAID" &&
+    (params.paymentStatus === "PAID" ||
+      params.paymentStatus === "PRE_AUTHORIZED" ||
+      params.paymentStatus === "SIMULATED_PAID")
+      ? "BALANCE_PAID"
+      : params.paymentStatus;
+
   const nextLeadStatus =
-    params.paymentStatus === "UNPAID"
-      ? existing.status === "COMPLETED"
-        ? "COMPLETED"
+    effectivePaymentStatus === "UNPAID" || effectivePaymentStatus === "REFUNDED"
+      ? existing.status === "COMPLETED" || existing.status === "LOST"
+        ? existing.status
         : "QUOTED"
       : existing.status === "COMPLETED"
       ? "COMPLETED"
@@ -408,12 +418,12 @@ export async function markQuoteLeadPaidInDb(params: {
     where: { id: existing.id },
     data: {
       status: nextLeadStatus,
-      paymentStatus: params.paymentStatus,
+      paymentStatus: effectivePaymentStatus,
       paymentMethod: "STRIPE",
-      stripeSessionId: params.sessionId,
-      ...(params.paymentStatus === "BALANCE_PAID"
+      stripeSessionId: params.sessionId || existing.stripeSessionId,
+      ...(effectivePaymentStatus === "BALANCE_PAID"
         ? { balancePaidAt: new Date() }
-        : params.paymentStatus === "UNPAID"
+        : effectivePaymentStatus === "UNPAID" || effectivePaymentStatus === "REFUNDED"
         ? { balancePaidAt: null }
         : {}),
     },

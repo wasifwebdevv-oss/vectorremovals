@@ -87,7 +87,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "Pricing & Booking",
     title: "Fixed Inventory Quotes vs Hourly Rates: How Honest UK Removal Pricing Works",
     excerpt:
-      "Why upfront road mileage (first 15 miles free), fixed stair fees, and a 15%–20% refundable hold beat unpredictable hourly van clocks.",
+      "Why upfront road mileage (first 15 miles free), fixed stair fees, and a 15%–20% refundable deposit beat unpredictable hourly van clocks.",
     readTime: "3 min read",
     publishedAt: "September 2026",
     image: "/images/hero-movers.jpg",
@@ -97,8 +97,8 @@ export const BLOG_POSTS: BlogPost[] = [
         body: "Cheap hourly van ads often turn expensive once motorway roadworks, tight doorways, or 2nd-floor stairs double the loading time. Because Vectoremovals calculates exact UK postcode mileage (first 15 miles free), stair levels, and room inventory upfront, your total quote stays locked before moving day arrives.",
       },
       {
-        heading: "Single-Rate Peak Dates & Refundable Card Holds",
-        body: "Midweek dates booked 7+ days ahead always enjoy our standard base rates. Busy Friday/weekend/month-end slots carry a +15% peak adjustment and short-notice moves within 2–6 days carry +20% — never stacked together. Reserving your slot places only a 15%–20% refundable card pre-authorisation hold via Stripe, with the rest paid on move day.",
+        heading: "Single-Rate Peak Dates & Refundable Booking Deposits",
+        body: "Midweek dates booked 7+ days ahead always enjoy our standard base rates. Busy Friday/weekend/month-end slots carry a +15% peak adjustment and short-notice moves within 2–6 days carry +20% — never stacked together. Reserving your slot takes only a 15%–20% refundable Stripe deposit (refunded in full if a crew cannot be confirmed), with the rest paid on move day.",
       },
     ],
   },

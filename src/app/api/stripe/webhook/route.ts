@@ -17,7 +17,7 @@ import { sendBookingPaymentReceiptEmail } from "@/server/services/marketingEmail
 async function recordStripeLeadPayment(params: {
   leadId?: string;
   referenceCode?: string;
-  paymentStatus: "PAID" | "PRE_AUTHORIZED" | "BALANCE_PAID" | "UNPAID";
+  paymentStatus: "PAID" | "PRE_AUTHORIZED" | "BALANCE_PAID" | "REFUNDED" | "UNPAID";
   sessionId: string;
   notePrefix: string;
   amountLabel: string;
@@ -40,7 +40,8 @@ async function recordStripeLeadPayment(params: {
     params.sendReceipt &&
     (params.paymentStatus === "PRE_AUTHORIZED" ||
       params.paymentStatus === "PAID" ||
-      params.paymentStatus === "BALANCE_PAID")
+      params.paymentStatus === "BALANCE_PAID" ||
+      params.paymentStatus === "REFUNDED")
   ) {
     await sendBookingPaymentReceiptEmail(updatedLead, params.paymentStatus).catch(
       (emailErr) => {
@@ -163,6 +164,41 @@ export async function POST(request: Request) {
         amountLabel: "£0.00",
         sendReceipt: false,
       });
+    } else if (event.type === "charge.refunded") {
+      const charge = event.data.object as Stripe.Charge;
+      let leadId = charge.metadata?.leadId || undefined;
+      let referenceCode = charge.metadata?.referenceCode || undefined;
+      const piId =
+        typeof charge.payment_intent === "string"
+          ? charge.payment_intent
+          : charge.payment_intent?.id;
+
+      if ((!leadId && !referenceCode) && piId) {
+        const stripe = new Stripe(stripeSecret);
+        const sessions = await stripe.checkout.sessions
+          .list({ payment_intent: piId, limit: 1 })
+          .catch(() => null);
+        const sess = sessions?.data?.[0];
+        if (sess) {
+          leadId = sess.metadata?.leadId || leadId;
+          referenceCode = sess.metadata?.referenceCode || referenceCode;
+        }
+      }
+
+      if (leadId || referenceCode) {
+        const refundedGbp = charge.amount_refunded
+          ? `£${(charge.amount_refunded / 100).toFixed(2)}`
+          : "refunded";
+        await recordStripeLeadPayment({
+          leadId,
+          referenceCode,
+          paymentStatus: "REFUNDED",
+          sessionId: piId || charge.id,
+          notePrefix: "STRIPE DEPOSIT REFUNDED",
+          amountLabel: refundedGbp,
+          sendReceipt: true,
+        });
+      }
     }
   } catch (dbErr) {
     console.error("[api/stripe/webhook] Processing error:", dbErr);

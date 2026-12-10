@@ -36,6 +36,7 @@ export default async function ThankYouPage({
     max?: string;
     paid?: string;
     preauth?: string;
+    paymentType?: string;
     stripe?: string;
     custom?: string;
     total?: string;
@@ -58,7 +59,8 @@ export default async function ThankYouPage({
 
   const sessionId = params.session_id?.trim();
   const stripeSecret = getNormalizedStripeSecret();
-  let resolvedPaymentType: "deposit" | "balance" = "deposit";
+  let resolvedPaymentType: "deposit" | "balance" =
+    params.paymentType === "balance" ? "balance" : "deposit";
 
   if (
     isPaid &&
@@ -139,7 +141,8 @@ export default async function ThankYouPage({
     markLocalQuoteBookedByRef(params.ref, {
       depositGbp,
       sessionId,
-      paymentStatus: "SIMULATED_PAID",
+      paymentStatus:
+        resolvedPaymentType === "balance" ? "BALANCE_PAID" : "SIMULATED_PAID",
     });
   }
 
@@ -162,9 +165,11 @@ export default async function ThankYouPage({
       ? "Thank you — your remaining balance is cleared and your move is marked Paid in Full. A receipt has been emailed to you."
       : isPreAuth
       ? "Your card hold is placed with £0 fee while our dispatcher confirms your crew within 30 minutes. Once dispatched, your remaining balance is paid directly to the crew on move day."
-      : "Your moving crew and vehicle are reserved. We have emailed your booking receipt and schedule summary."
+      : "Your moving crew and vehicle are reserved and your refundable deposit has been received. We have emailed your booking receipt."
     : isCustom
     ? "Because your move includes bespoke requirements, our senior coordinator is reviewing your captured details and will reply within 2 hours (7am – 9pm)."
+    : isStripePending
+    ? "Your quote and booking request are saved. Our UK coordinator will confirm crew availability and send your secure Stripe payment link or bank transfer details shortly — or message us on WhatsApp below to fast-track."
     : "Our UK move coordinator has received your details and will confirm everything within 2 hours (7am – 9pm).";
 
   return (
@@ -196,10 +201,12 @@ export default async function ThankYouPage({
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-brand-orange">
                   {isPaid
-                    ? isPreAuth
+                    ? resolvedPaymentType === "balance"
+                      ? "Remaining Balance Paid"
+                      : isPreAuth
                       ? `${depositPct}% Deposit Hold Placed`
                       : `${depositPct}% Deposit Paid`
-                    : `${depositPct}% Deposit Amount`}
+                    : `${depositPct}% Refundable Deposit`}
                 </p>
                 <p className="mt-0.5 font-heading text-2xl font-extrabold text-emerald-700">
                   £{Number(depositGbp).toFixed(2)}

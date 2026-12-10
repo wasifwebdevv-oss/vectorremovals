@@ -542,7 +542,7 @@ export function getCircuitBreakerReasons(
 
   if (dateEval.isUrgentUnder48h) {
     reasons.push(
-      "Move date is within 48 hours — urgent slots require a quick WhatsApp / phone availability check before card pre-authorisation."
+      "Move date is within 48 hours — urgent slots require a quick WhatsApp / phone availability check before booking your deposit."
     );
   }
 

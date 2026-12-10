@@ -6,7 +6,10 @@ import { ArrowRight, CheckCircle2, MapPin } from "lucide-react";
 import { getAreaBySlug, UK_AREAS } from "@/data/areas";
 import { Badge, Card } from "@/components/ui/Card";
 import { QuoteForm } from "@/components/quote/QuoteForm";
-import { isQuoteTestModeEnabledServer } from "@/server/config/runtimeFlags";
+import {
+  isOnlinePaymentActiveServer,
+  isQuoteTestModeEnabledServer,
+} from "@/server/config/runtimeFlags";
 
 export function generateStaticParams() {
   return UK_AREAS.map((area) => ({ slug: area.slug }));
@@ -108,7 +111,10 @@ export default async function AreaDetailPage({
             Get a Free {area.name} Removal Quote
           </h2>
           <Suspense fallback={<div className="p-8 text-center">Loading form…</div>}>
-            <QuoteForm initialTestModeEnabled={initialTestModeEnabled} />
+            <QuoteForm
+              initialTestModeEnabled={initialTestModeEnabled}
+              stripeCheckoutEnabled={isOnlinePaymentActiveServer()}
+            />
           </Suspense>
         </div>
       </section>

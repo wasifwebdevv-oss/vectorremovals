@@ -10,7 +10,7 @@ import { Badge, Card } from "@/components/ui/Card";
 export const metadata: Metadata = {
   title: "Frequently Asked Questions — Fixed Quotes, Fleet & Insurance",
   description:
-    "Clear answers about our inventory quote builder, Luton 3.5t & 7.5t fleets, 15%–20% refundable card holds, £50,000 transit cover, packing, and dismantling.",
+    "Clear answers about our inventory quote builder, Luton 3.5t & 7.5t fleets, 15%–20% refundable deposits, £50,000 transit cover, packing, and dismantling.",
 };
 
 export default function FaqPage() {
@@ -32,7 +32,7 @@ export default function FaqPage() {
           <p className="mt-3 text-base sm:text-lg text-slate-200">
             Everything you need to know about instant fixed inventory pricing,
             Luton fleets, £50,000 cover, packing, dismantling, and refundable
-            booking holds.
+            booking deposits.
           </p>
         </div>
       </section>

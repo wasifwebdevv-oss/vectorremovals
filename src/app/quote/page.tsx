@@ -3,12 +3,15 @@ import type { Metadata } from "next";
 import { AlertCircle, ShieldCheck } from "lucide-react";
 import { QuoteForm } from "@/components/quote/QuoteForm";
 import { Badge } from "@/components/ui/Card";
-import { isQuoteTestModeEnabledServer } from "@/server/config/runtimeFlags";
+import {
+  isOnlinePaymentActiveServer,
+  isQuoteTestModeEnabledServer,
+} from "@/server/config/runtimeFlags";
 
 export const metadata: Metadata = {
   title: "Instant UK Removal Quote & Deposit Booking",
   description:
-    "Calculate your instant fixed UK house removal quote and reserve your crew with a 15%–20% deposit pre-authorisation hold.",
+    "Calculate your instant fixed UK house removal quote and reserve your crew with a 15%–20% refundable booking deposit.",
 };
 
 export default async function QuotePage({
@@ -33,7 +36,7 @@ export default async function QuotePage({
           <p className="mt-2 max-w-2xl text-sm text-slate-200">
             Enter your route, adjust your pre-filled room inventory, save your
             details, and reveal fixed Standard &amp; Full Pack prices — with a
-            refundable 15%–20% card hold only if you choose to book.
+            15%–20% refundable booking deposit only if you choose to book.
           </p>
         </div>
       </section>
@@ -58,7 +61,10 @@ export default async function QuotePage({
               </div>
             }
           >
-            <QuoteForm initialTestModeEnabled={isQuoteTestModeEnabledServer()} />
+            <QuoteForm
+              initialTestModeEnabled={isQuoteTestModeEnabledServer()}
+              stripeCheckoutEnabled={isOnlinePaymentActiveServer()}
+            />
           </Suspense>
         </div>
       </section>

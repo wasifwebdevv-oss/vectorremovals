@@ -13,6 +13,7 @@ import {
 const testCompleteSchema = z.object({
   referenceCode: z.string().trim().min(3).max(40),
   depositGbp: z.union([z.number(), z.string()]).optional(),
+  paymentType: z.enum(["deposit", "balance"]).optional().default("deposit"),
 });
 
 export async function POST(request: Request) {
@@ -33,17 +34,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const { referenceCode, depositGbp } = parsed.data;
+    const { referenceCode, depositGbp, paymentType } = parsed.data;
     const numericDeposit = Number(depositGbp);
     const amountLabel = Number.isFinite(numericDeposit) && numericDeposit > 0
       ? `£${numericDeposit.toFixed(2)}`
       : "booking deposit";
+    const resolvedStatus =
+      paymentType === "balance" ? "BALANCE_PAID" : "SIMULATED_PAID";
 
     if (isLocalDevJsonStoreEnabled()) {
       markLocalQuoteBookedByRef(referenceCode, {
         depositGbp: Number.isFinite(numericDeposit) ? numericDeposit : undefined,
         sessionId: "cs_test_local",
-        paymentStatus: "SIMULATED_PAID",
+        paymentStatus: resolvedStatus,
       });
       return NextResponse.json({ ok: true, mode: "local-dev-json" });
     }
@@ -51,9 +54,9 @@ export async function POST(request: Request) {
     await ensureDatabaseReady();
     await markQuoteLeadPaidInDb({
       referenceCode,
-      paymentStatus: "SIMULATED_PAID",
+      paymentStatus: resolvedStatus,
       sessionId: "cs_test_local",
-      notePrefix: "STRIPE TEST PAID",
+      notePrefix: paymentType === "balance" ? "STRIPE TEST BALANCE PAID" : "STRIPE TEST PAID",
       amountLabel,
     });
 

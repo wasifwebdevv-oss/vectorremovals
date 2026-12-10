@@ -222,6 +222,7 @@ export const leadUpdateSchema = z.object({
       "PAID",
       "BALANCE_PAID",
       "CUSTOM_PENDING",
+      "REFUNDED",
     ])
     .optional(),
   paymentMethod: z.enum(["STRIPE", "BACS", "CASH", "CARD_ON_DAY"]).nullable().optional(),

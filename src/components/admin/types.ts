@@ -317,13 +317,15 @@ export function formatPaymentBadge(paymentStatus: string): {
 } {
   switch (paymentStatus) {
     case "PRE_AUTHORIZED":
-      return { label: "Card Held (Confirm Crew)", variant: "purple" };
+      return { label: "Legacy Card Hold", variant: "purple" };
     case "SIMULATED_PAID":
-      return { label: "Test Card Held", variant: "purple" };
+      return { label: "Test Deposit Paid", variant: "purple" };
     case "PAID":
       return { label: "Deposit Paid", variant: "green" };
     case "BALANCE_PAID":
       return { label: "Paid in Full", variant: "green" };
+    case "REFUNDED":
+      return { label: "Deposit Refunded", variant: "orange" };
     case "CUSTOM_PENDING":
       return { label: "Needs Manual Price", variant: "orange" };
     default:

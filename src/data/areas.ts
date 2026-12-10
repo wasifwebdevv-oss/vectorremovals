@@ -22,7 +22,7 @@ export const UK_AREAS: AreaPageData[] = [
       "Instant fixed inventory quotes for all EH postcodes (from £275)",
       "Fixed stair fees for top-floor tenements — no hourly stair meter",
       "15 m³, 18 m³ & 30 m³ usable Luton capacities (+£200 extra van option)",
-      "First 15 miles free, 15%–20% refundable hold & £50,000 transit cover",
+      "First 15 miles free, 15%–20% refundable deposit & £50,000 transit cover",
     ],
     popularRoutes: [
       "Edinburgh to Glasgow & West of Scotland",
@@ -82,7 +82,7 @@ export const UK_AREAS: AreaPageData[] = [
       "Instant online quotes across E, EC, WC, N, NW, SE, SW & W",
       "Experienced with apartment loading bays & strict concierge lift slots",
       "Usable 15 m³ Luton, 18 m³ Maxi & 30 m³ dual-van setups (+£200 extra van)",
-      "15%–20% refundable card hold — remaining balance paid on move day",
+      "15%–20% refundable deposit — remaining balance paid on move day",
     ],
     popularRoutes: [
       "East & North London to Essex & Kent",
@@ -136,7 +136,7 @@ export const UK_AREAS: AreaPageData[] = [
     region: "CR, EN, HA, KT, SM, TW, UB, WD • Instant Online Quotes",
     headline: "Fixed-Quote Removals Across Kingston, Croydon, Twickenham & Watford",
     intro:
-      "Our M25 outer-ring instant quote zone covers Croydon, Kingston upon Thames, Sutton, Harrow, Enfield, Twickenham, Uxbridge, and Watford — with honest cubic capacity checking, auto mileage, and upfront refundable card hold.",
+      "Our M25 outer-ring instant quote zone covers Croydon, Kingston upon Thames, Sutton, Harrow, Enfield, Twickenham, Uxbridge, and Watford — with honest cubic capacity checking, auto mileage, and an upfront refundable deposit.",
     postcodes: "CR, EN, HA, KT, SM, TW, UB, WD postcodes",
     highlights: [
       "Full instant online pricing across all 8 outer M25 postcode districts",

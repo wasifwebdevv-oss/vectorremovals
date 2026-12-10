@@ -85,7 +85,7 @@ export default async function BlogDetailPage({
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-300">
                   Build your room inventory online for exact Luton fleet
-                  capacity and a 15%–20% refundable booking hold.
+                  capacity and a 15%–20% refundable booking deposit.
                 </p>
               </div>
               <Link

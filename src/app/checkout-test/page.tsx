@@ -24,6 +24,7 @@ export default async function CheckoutTestPage({
     total?: string;
     deposit?: string;
     depositPct?: string;
+    paymentType?: string;
     preauth?: string;
     desc?: string;
     email?: string;
@@ -65,13 +66,19 @@ export default async function CheckoutTestPage({
   const deposit = Number(params.deposit || "0");
   const depositPct = Number(params.depositPct || "20");
   const balancePct = Math.max(0, 100 - depositPct);
-  const isPreAuth = params.preauth !== "0";
-  const desc = params.desc || `${depositPct}% Move Deposit Pre-Authorisation`;
+  const paymentType = params.paymentType === "balance" ? "balance" : "deposit";
+  const isBalance = paymentType === "balance";
+  const isPreAuth = params.preauth === "1";
+  const desc =
+    params.desc ||
+    (isBalance
+      ? `${depositPct}% Remaining Move-Day Balance`
+      : `${depositPct}% Move Booking Deposit`);
   const email = params.email || "customer@example.co.uk";
 
   const successHref = `/thank-you?ref=${encodeURIComponent(
     reference
-  )}&paid=1${isPreAuth ? "&preauth=1" : ""}&total=${encodeURIComponent(
+  )}&paid=1&paymentType=${paymentType}${isPreAuth ? "&preauth=1" : ""}&total=${encodeURIComponent(
     String(total)
   )}&deposit=${encodeURIComponent(String(deposit))}&depositPct=${encodeURIComponent(
     String(depositPct)
@@ -104,7 +111,9 @@ export default async function CheckoutTestPage({
                 Vectoremovals Checkout
               </p>
               <h1 className="mt-2 font-heading text-2xl font-extrabold">
-                {depositPct}% Deposit Pre-Authorisation Hold
+                {isBalance
+                  ? "Remaining Move-Day Balance"
+                  : `${depositPct}% Refundable Booking Deposit`}
               </h1>
               <p className="mt-1 text-xs text-slate-300">
                 Reference: <strong className="text-white">{reference}</strong>
@@ -123,13 +132,19 @@ export default async function CheckoutTestPage({
                   <span>£{Math.max(0, total - deposit).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between border-t border-white/15 pt-3 text-lg font-extrabold">
-                  <span>Pre-Authorise Today ({depositPct}%)</span>
+                  <span>
+                    {isBalance
+                      ? "Pay Remaining Balance"
+                      : `Pay Deposit Today (${depositPct}%)`}
+                  </span>
                   <span className="text-brand-orange">
                     £{deposit.toFixed(2)}
                   </span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Card hold only (no immediate charge). Released with £0 fee if we cannot confirm your crew within 30 minutes.
+                  {isBalance
+                    ? "Clears your move-day balance in full."
+                    : "Refunded in full if we cannot confirm your crew and moving slot."}
                 </p>
               </div>
             </div>
@@ -209,6 +224,7 @@ export default async function CheckoutTestPage({
               <TestPayButton
                 referenceCode={reference}
                 deposit={deposit}
+                paymentType={paymentType}
                 successHref={successHref}
               />
 

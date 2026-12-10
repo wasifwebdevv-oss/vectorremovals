@@ -40,7 +40,7 @@ export const MOVE_TYPE_CARDS: MoveTypeOption[] = [
     bullets: [
       "2 uniformed movers + 1 Luton Van (3.5t)",
       "15 m³ usable space • 5 large items included",
-      "First 15 miles free • 20% refundable hold",
+      "First 15 miles free • 20% refundable deposit",
     ],
   },
   {
@@ -67,7 +67,7 @@ export const MOVE_TYPE_CARDS: MoveTypeOption[] = [
     bullets: [
       "3 crew + 2 Lutons or 7.5t lorry (30 m³ usable)",
       "9 large furniture items included (+£35 extra)",
-      "15% refundable hold • Optional Full Pack (+£450)",
+      "15% refundable deposit • Optional Full Pack (+£450)",
     ],
   },
   {
@@ -113,7 +113,7 @@ export const CORE_SERVICES: ServiceItem[] = [
     quoteType: "studio-1bed",
     bullets: [
       "Fixed tier from £275 with 5 large items & first 15 miles included",
-      "20% refundable card hold — remaining 80% paid on move day",
+      "20% refundable deposit — remaining 80% paid on move day",
       "Built for top-floor tenements, city flats & concierge lift windows",
       "Dedicated local crew — never shared with another customer's load",
     ],
@@ -195,7 +195,7 @@ export const VAN_SIZE_GUIDE: VanGuideItem[] = [
     highlights: [
       "First 15 driving miles included (£1.80/mi after)",
       "Add Full Packing & Materials for +£250",
-      "20% refundable card hold • £50,000 transit cover",
+      "20% refundable deposit • £50,000 transit cover",
     ],
   },
   {
@@ -221,7 +221,7 @@ export const VAN_SIZE_GUIDE: VanGuideItem[] = [
     rateFrom: "From £500",
     highlights: [
       "First 15 driving miles included (£2.40/mi after)",
-      "15% refundable card hold — balance on move day",
+      "15% refundable deposit — balance on move day",
       "Add Full Packing (+£450) & £35/item dismantling",
     ],
   },

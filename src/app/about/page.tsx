@@ -43,7 +43,7 @@ export default function AboutPage() {
               {[
                 "£50,000 Goods in Transit & Public Liability insurance as standard",
                 "Clear fixed inventory quotes capturing floor levels & stairs upfront",
-                "15%–20% refundable Stripe card hold — balance paid on move day",
+                "15%–20% refundable Stripe booking deposit — balance paid on move day",
                 "Central Belt Scotland, Greater London & Nationwide Partner Dispatch",
               ].map((pt) => (
                 <li key={pt} className="flex items-start gap-2.5">

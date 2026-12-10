@@ -25,9 +25,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Rather than quoting empty shell box volume where furniture can't stack wall-to-wall, our calculator uses realistic usable loading space: 15 m³ (Studio / 1-Bed Luton 3.5t), 18 m³ (2-Bed Luton / Maxi), and 30 m³ (3-Bed 2× Lutons or 7.5t lorry). If your item list fills the van, our quote builder pops up a clear option to add an extra Luton van and extra mover for a flat +£200 (+15 m³ usable space, +£0.90/mile after 15 miles) while keeping your property size tier unchanged.",
   },
   {
-    question: "How much is the refundable deposit hold and when do I pay the rest?",
+    question: "How much is the refundable deposit and when do I pay the rest?",
     answer:
-      "To lock your moving crew and date, you place a refundable Stripe card pre-authorisation hold (20% for 1-Bed, 18% for 2-Bed, 15% for 3-Bed). No money is permanently taken if we cannot confirm your slot, and the remaining 80%–85% balance is paid directly on moving day.",
+      "To lock your moving crew and date, you pay a refundable Stripe booking deposit (20% for 1-Bed, 18% for 2-Bed, 15% for 3-Bed). If for any reason we cannot confirm your slot, it is refunded in full — and the remaining 80%–85% balance is paid on moving day.",
   },
   {
     question: "What if there are stairs or no lift at either property?",

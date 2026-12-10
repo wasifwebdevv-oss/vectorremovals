@@ -114,7 +114,7 @@ export async function POST(
   }
 
   let paymentLinkUrl: string | null = null;
-  let paymentButtonLabel = `Pre-Authorise ${depositPct}% Deposit Now`;
+  let paymentButtonLabel = `Pay ${depositPct}% Deposit Now`;
 
   if (data.includePaymentLink !== "none") {
     const total =
@@ -125,7 +125,7 @@ export async function POST(
     paymentButtonLabel =
       data.includePaymentLink === "balance"
         ? `Pay ${balancePct}% Remaining Balance (£${amountGbp.toFixed(2)})`
-        : `Pre-Authorise ${depositPct}% Deposit Now (£${amountGbp.toFixed(2)})`;
+        : `Pay ${depositPct}% Deposit Now (£${amountGbp.toFixed(2)})`;
 
     try {
       paymentLinkUrl = await createAdminPaymentLinkForLead({

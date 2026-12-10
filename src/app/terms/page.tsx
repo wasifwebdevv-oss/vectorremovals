@@ -35,9 +35,9 @@ export default function TermsPage() {
               access levels, and selected add-ons (packing, dismantling, or
               clearance). 4+ bedroom properties, specialist heavy items
               (&gt;100kg), or moves starting outside our instant pickup zones
-              are finalised via coordinator review. A 15%–20% refundable Stripe card
-              pre-authorisation hold reserves your booking slot (£0 charged if
-              a crew is unavailable), with the remaining 80%–85% due on move
+              are finalised via coordinator review. A 15%–20% refundable Stripe booking
+              deposit reserves your crew and moving day (refunded in full if
+              we cannot confirm availability), with the remaining 80%–85% due on move
               day.
             </p>
           </section>

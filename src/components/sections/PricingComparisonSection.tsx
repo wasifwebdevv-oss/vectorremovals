@@ -33,7 +33,7 @@ const QUOTE_STEPS = [
     num: "04",
     icon: ClipboardCheck,
     title: "Compare & Lock Your Slot",
-    desc: "View clear side-by-side prices for Standard Removal and Full Pack & Move, then reserve your crew with a 15%–20% refundable hold.",
+    desc: "View clear side-by-side prices for Standard Removal and Full Pack & Move, then reserve your crew with a 15%–20% refundable deposit.",
   },
 ] as const;
 
@@ -70,8 +70,8 @@ const VECTOR_ADVANTAGES = [
     text: "Your uniformed movers go straight from your old door to your new home.",
   },
   {
-    label: "15%–20% refundable card hold",
-    text: "Reserve with a pre-authorised hold (£0 if unavailable); balance paid on move day.",
+    label: "15%–20% refundable deposit",
+    text: "Lock your slot online with a refundable deposit; remaining balance paid on move day.",
   },
 ] as const;
 

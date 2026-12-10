@@ -37,7 +37,7 @@ export const DEFAULT_EMAIL_TEMPLATES: SeedEmailTemplate[] = [
 
 Thanks for calculating your UK move from {{fromPostcode}} to {{toPostcode}} for {{moveDate}}.
 
-We have saved your {{vehicleLabel}} slot at {{totalQuote}} fixed price ({{inventorySummary}}). You can lock in this crew and £50,000 complimentary cover anytime with a refundable booking deposit hold of {{depositDue}}.
+We have saved your {{vehicleLabel}} slot at {{totalQuote}} fixed price ({{inventorySummary}}). You can lock in this crew and £50,000 complimentary cover anytime with a refundable {{depositDue}} booking deposit.
 
 Click the button below to confirm your booking in under 60 seconds, or reply to this email / WhatsApp us if you have any questions about access or items.
 
@@ -57,7 +57,7 @@ Thank you for sending your bespoke removal requirements for {{fromPostcode}} to 
 Our senior move coordinator has reviewed your property details ({{inventorySummary}}) and prepared a guaranteed fixed quote of {{totalQuote}}.
 
 • Vehicle & Crew: {{vehicleLabel}}
-• Booking Deposit Hold Due Now: {{depositDue}}
+• Booking Deposit Due Now: {{depositDue}}
 • Balance Payable on Move Day: {{balanceDue}}
 • Complimentary Cover: £50,000 Goods in Transit included
 
@@ -349,7 +349,7 @@ export async function createAdminPaymentLinkForLead(params: {
   const label =
     paymentType === "balance"
       ? `${balancePct}% Crew Balance Payment (${lead.referenceCode})`
-      : `${depositPct}% Booking Deposit Hold (${lead.referenceCode})`;
+      : `${depositPct}% Booking Deposit (${lead.referenceCode})`;
   const desc = `${lead.fromPostcode} → ${lead.toPostcode} on ${lead.moveDate}`;
 
   const stripeSecret = getNormalizedStripeSecret();
@@ -357,9 +357,9 @@ export async function createAdminPaymentLinkForLead(params: {
     if (isStripeSimulatorEnabledServer()) {
       return `${origin}/checkout-test?ref=${encodeURIComponent(
         lead.referenceCode
-      )}&total=${lead.totalQuoteGbp ?? cleanAmount}&deposit=${cleanAmount}&depositPct=${
+      )}&paymentType=${paymentType}&total=${lead.totalQuoteGbp ?? cleanAmount}&deposit=${cleanAmount}&depositPct=${
         paymentType === "balance" ? balancePct : depositPct
-      }${paymentType === "deposit" ? "&preauth=1" : "&preauth=0"}&desc=${encodeURIComponent(
+      }&preauth=0&desc=${encodeURIComponent(
         desc
       )}&email=${encodeURIComponent(lead.email)}`;
     }
@@ -383,19 +383,15 @@ export async function createAdminPaymentLinkForLead(params: {
         quantity: 1,
       },
     ],
-    ...(paymentType === "deposit"
-      ? {
-          payment_intent_data: {
-            capture_method: "manual" as const,
-            metadata: {
-              referenceCode: lead.referenceCode,
-              leadId: lead.id,
-              paymentType,
-              amountGbp: String(cleanAmount),
-            },
-          },
-        }
-      : {}),
+    payment_intent_data: {
+      capture_method: "automatic" as const,
+      metadata: {
+        referenceCode: lead.referenceCode,
+        leadId: lead.id,
+        paymentType,
+        amountGbp: String(cleanAmount),
+      },
+    },
     metadata: {
       referenceCode: lead.referenceCode,
       leadId: lead.id,
@@ -404,7 +400,7 @@ export async function createAdminPaymentLinkForLead(params: {
     },
     success_url: `${origin}/thank-you?ref=${encodeURIComponent(
       lead.referenceCode
-    )}&paid=1${paymentType === "deposit" ? "&preauth=1" : ""}&total=${
+    )}&paid=1&paymentType=${paymentType}&total=${
       lead.totalQuoteGbp ?? cleanAmount
     }&deposit=${cleanAmount}&depositPct=${
       paymentType === "balance" ? balancePct : depositPct
@@ -797,7 +793,7 @@ export async function deliverMarketingEmail(params: {
 
 export async function sendBookingPaymentReceiptEmail(
   lead: QuoteLead,
-  paymentStatus: "PRE_AUTHORIZED" | "PAID" | "BALANCE_PAID"
+  paymentStatus: "PRE_AUTHORIZED" | "PAID" | "BALANCE_PAID" | "REFUNDED"
 ): Promise<EmailLog | null> {
   if (!lead.email || lead.email.endsWith("@vectoremovals.local")) {
     return null;
@@ -806,6 +802,8 @@ export async function sendBookingPaymentReceiptEmail(
   const templateSlug =
     paymentStatus === "BALANCE_PAID"
       ? "balance-paid-receipt"
+      : paymentStatus === "REFUNDED"
+      ? "deposit-refunded-receipt"
       : paymentStatus === "PRE_AUTHORIZED"
       ? "booking-preauth-receipt"
       : "booking-confirmed";
@@ -841,6 +839,9 @@ export async function sendBookingPaymentReceiptEmail(
   if (paymentStatus === "BALANCE_PAID") {
     subject = `Move Paid in Full (${lead.referenceCode}) — Thank You | ${BRAND.name}`;
     bodyText = `Hi ${firstName},\n\nThank you — your remaining balance for move ${lead.referenceCode} (${lead.fromPostcode} → ${lead.toPostcode} on ${lead.moveDate}) is now marked PAID IN FULL (${totalStr}).\n\nThank you for moving with Vectoremovals! Reply to this email anytime if you need a copy for your records.\n\nWarm regards,\nThe Vectoremovals Team`;
+  } else if (paymentStatus === "REFUNDED") {
+    subject = `Booking Deposit Refunded (${lead.referenceCode}) | ${BRAND.name}`;
+    bodyText = `Hi ${firstName},\n\nWe have issued a refund of your booking deposit (${depStr}) for quote ${lead.referenceCode} (${lead.fromPostcode} → ${lead.toPostcode}).\n\nCard refunds normally appear back in your bank account within 5–10 working days depending on your bank.\n\nIf you still need help moving or would like to rearrange dates, just reply to this email or message us on WhatsApp.\n\nWarm regards,\nVectoremovals Support`;
   } else if (paymentStatus === "PRE_AUTHORIZED") {
     subject = `Booking Slot Reserved (${lead.referenceCode}) — ${depStr} Card Hold Placed`;
     bodyText = `Hi ${firstName},\n\nGreat news — we have received your card pre-authorisation hold of ${depStr} for move ${lead.referenceCode} (${lead.fromPostcode} → ${lead.toPostcode} on ${lead.moveDate}).\n\n• Total Fixed Price: ${totalStr}\n• Card Hold Placed Now: ${depStr} (only charged once our dispatcher confirms your crew)\n• Remaining Move-Day Balance: ${balStr}\n\nOur dispatcher will confirm your crew shortly. Reply to this email anytime with hallway photos or updates.\n\nWarm regards,\nVectoremovals Dispatch Team`;

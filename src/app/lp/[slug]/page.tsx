@@ -7,7 +7,10 @@ import { BRAND, getWhatsAppUrl } from "@/config/brand";
 import { Badge, Card } from "@/components/ui/Card";
 import { QuoteForm } from "@/components/quote/QuoteForm";
 import { TrustStrip } from "@/components/sections/TrustStrip";
-import { isQuoteTestModeEnabledServer } from "@/server/config/runtimeFlags";
+import {
+  isOnlinePaymentActiveServer,
+  isQuoteTestModeEnabledServer,
+} from "@/server/config/runtimeFlags";
 
 export function generateStaticParams() {
   return LANDING_PAGES.map((lp) => ({ slug: lp.slug }));
@@ -121,6 +124,7 @@ export default async function CampaignLandingPage({
               defaultMoveType={lp.defaultMoveType}
               defaultVanSize={lp.defaultVanSize}
               initialTestModeEnabled={isQuoteTestModeEnabledServer()}
+              stripeCheckoutEnabled={isOnlinePaymentActiveServer()}
             />
           </Suspense>
         </div>
